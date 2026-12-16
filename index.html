@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vanadzor '93</title>
+<meta name="claude:search" content="A 3D open-world game set in an Armenian industrial city in the winter of 1993, built with three.js. Walk or drive a Soviet-era car through snowy streets of panel apartment blocks, a church, a market, a railway station and a chemical plant while the power is on only two hours a day. Errands include bread lines, firewood, kerosene, medicine for grandmother, petrol and meeting a cousin off the train, plus hidden cassette tapes to find. Realistic lighting with soft shadows, bloom, light shafts, sky reflections and mountain relief; fourteen story tasks, a bus trip to the forested Shamshadin district (Berd, the Tavush fortress ruins, the border village of Paravakar and the mountain above it), day-night cycle and a minimap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@600;800&family=PT+Sans:wght@400;700&family=Rubik+Mono+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <section id="quest">
+    <small id="qstep">Task 1 of 4</small>
+    <h2 id="qtitle">The bread line</h2>
+    <p id="qdesc"></p>
+    <ul id="inv"></ul>
+    <div id="dist"></div>
+  </section>
+  <section id="status">
+    <div id="clock">16:24</div>
+    <div id="date">January 1993</div>
+    <div id="power"><i></i><span>No electricity</span></div>
+    <div id="tapes">Cassettes 0/8</div>
+  </section>
+  <canvas id="mini" width="176" height="176"></canvas>
+  <div id="hint"></div>
+  <div id="toast"><b></b><span></span></div>
+  <div id="place"><b></b><span></span></div>
+  <div id="fade"></div>
+  <div id="bar"><span>Waiting…</span><div></div></div>
+  <div id="radio">
+    <div class="disp"><b id="rTitle">Radio off</b><span id="rSub">Press R</span></div>
+    <div class="btns">
+      <button id="rPrev" aria-label="Previous song">&lsaquo;&lsaquo;</button>
+      <button id="rPlay" aria-label="Radio on or off">On/Off</button>
+      <button id="rNext" aria-label="Next song">&rsaquo;&rsaquo;</button>
+      <label id="rAdd" class="btn">Add your songs<input id="rFile" type="file" accept="audio/*" multiple hidden></label>
+      <button id="rClear" class="ghost" hidden>Remove</button>
+    </div>
+  </div>
+  <div id="keys">WASD move · Drag mouse look · L lock mouse · Esc free/pause · E use / car · M map · V view · T fast time · O season · P graphics · N sound</div>
+</div>
+
+<div id="bigmap"><canvas id="bigc" width="640" height="640"></canvas><p id="mapcap">Vanadzor, 1993 · press M or click to close</p></div>
+
+<div id="title">
+  <div class="card">
+    <p class="arm">ՎԱՆԱՁՈՐ</p>
+    <h1>Vanadzor '93</h1>
+    <p class="lede">Winter in the Pambak valley. Kirovakan was renamed Vanadzor in 1992. The power comes on two hours a day, the radiators are cold, and your family needs bread, firewood and kerosene before dark.</p>
+    <button id="start" disabled>Building the city…</button>
+    <ul class="ctl">
+      <li><b>WASD</b> walk · <b>Shift</b> run · <b>Hold left mouse + drag</b> look</li>
+      <li><b>E</b> use, get in or out of the car · <b>R</b> car radio · <b>M</b> map</li>
+      <li><b>T</b> speed up time · <b>O</b> winter / autumn · <b>P</b> graphics quality</li>
+    </ul>
+    <p class="note">An imagined, stylised Vanadzor. Landmarks are placed loosely, not to scale.</p>
+  </div>
+</div>
+
+<div id="pause">
+  <div class="card">
+    <h1>Paused</h1>
+    <ul class="ctl">
+      <li><b>WASD / arrows</b> walk or drive · <b>Shift</b> run · <b>Space</b> jump or brake</li>
+      <li><b>Hold left mouse + drag</b> look · <b>Wheel</b> zoom</li>
+      <li><b>L</b> capture the mouse for free look · <b>Esc</b> free it again</li>
+      <li><b>E</b> use, enter or leave the Zhiguli · <b>H</b> horn</li>
+      <li><b>R</b> car radio on/off · <b>[ ]</b> previous / next song · <b>Add your songs</b> on the radio panel</li>
+      <li><b>M</b> map · <b>V</b> first person · <b>T</b> time ×20</li>
+      <li><b>O</b> winter / autumn · <b>P</b> graphics quality · <b>N</b> sound</li>
+    </ul>
+    <div class="row">
+      <button id="resume">Resume</button>
+      <button id="restart" class="ghost">New game</button>
+    </div>
+  </div>
+</div>
+
+<div id="touch">
+  <div id="joy"><div id="knob"></div></div>
+  <div class="tb">
+    <button id="tMap">Map</button>
+    <button id="tJump">Jump</button>
+    <button id="tRun">Run</button>
+    <button id="tE">E</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/models.js"></script>
+<script src="js/nature.js"></script>
+<script src="js/buildings.js"></script>
+<script src="js/playground.js"></script>
+<script src="js/world.js"></script>
+<script src="js/radio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
