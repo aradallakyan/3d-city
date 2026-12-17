@@ -218,14 +218,15 @@
     'November 29 St.': 'Նոյեմբերի 29-ի փ.', 'Yerevanyan St.': 'Երևանյան փ.', 'Virona St.': 'Վիրոնայի փ.', 'Aygegortsneri St.': 'Այգեգործների փ.', 'Barekamutyan St.': 'Բարեկամության փ.', 'Dprotsakanneri St.': 'Դպրոցականների փ.', 'Vahan Teryan St.': 'Վահան Տերյան փ.', 'Hovhannes Shiraz St.': 'Հովհաննես Շիրազ փ.', 'Suvorov St.': 'Սուվորովի փ.', 'Nalbandyan St.': 'Նալբանդյան փ.',
 
     /* ---------- phone and menu ---------- */
-    'Gas and Brake on the right, steer with the stick on the left.': 'Աջում՝ գազն ու արգելակը, ձախ լծակով թեքվում ես։',
+    'Forward and reverse on the right, the steering wheel on the left.': 'Աջում՝ առաջ և հետ, ձախում՝ ղեկը։',
+    'Leave full screen': 'Փոքր էկրան', '<b>Full screen on iPhone:</b> Share → Add to Home Screen': '<b>Ամբողջ էկրան iPhone-ում՝</b> Share → Add to Home Screen',
     'Bus to Noyemberyan': 'Ավտոբուս՝ Նոյեմբերյան', 'Bus to Berd': 'Ավտոբուս՝ Բերդ',
     'E — get in the car': 'E — նստել մեքենան', 'Niva': '«Նիվա»', 'Volga': '«Վոլգա»', 'UAZ': 'ՈւԱԶ', 'Zhiguli 2101': '«Ժիգուլի» 2101', 'Zhiguli 2107': '«Ժիգուլի» 2107',
     'Go by bus': 'Գնալ ավտոբուսով',
     'Vanadzor: press “Go by bus”, or walk to the green ring at the bus station.': 'Վանաձոր. սեղմիր «Գնալ ավտոբուսով» կամ մոտեցիր ավտոկայանի կանաչ օղակին։',
     'Shamshadin: press “Go by bus”, or walk to the green ring on the station square in Vanadzor.': 'Շամշադին. սեղմիր «Գնալ ավտոբուսով» կամ մոտեցիր Վանաձորի կայարանի հրապարակի կանաչ օղակին։',
     'Noyemberyan: press “Go by bus”, or walk to the second green ring on the station square in Vanadzor.': 'Նոյեմբերյան. սեղմիր «Գնալ ավտոբուսով» կամ մոտեցիր Վանաձորի կայարանի հրապարակի երկրորդ կանաչ օղակին։',
-    'Menu': 'Ընտրացանկ', 'Gas': 'Գազ', 'Brake': 'Արգելակ', 'Horn': 'Ազդանշան', 'Car radio': 'Մեքենայի ռադիո', 'Get out': 'Իջնել', 'Use': 'Գործել', 'Press On/Off': 'Սեղմիր Միաց./Անջ.',
+    'Menu': 'Ընտրացանկ', 'Forward': 'Առաջ', 'Reverse': 'Հետ', 'Horn': 'Ազդանշան', 'Car radio': 'Մեքենայի ռադիո', 'Get out': 'Իջնել', 'Use': 'Գործել', 'Press On/Off': 'Սեղմիր Միաց./Անջ.',
     'First-person view': 'Տեսք՝ աչքերից', 'Third-person view': 'Տեսք՝ թիկունքից', 'Full screen': 'Ամբողջ էկրան', 'Erase the saved game? Press again': 'Ջնջե՞լ պահված խաղը։ Նորից սեղմիր',
     'Lowered automatically ({0} fps). Choose it in the menu.': 'Ինքնաբերաբար իջեցվեց ({0} կադր/վ)։ Կարող ես փոխել ընտրացանկում։',
     'Run round the pitch and touch all 8 flags before the time is up. Push the stick past its edge to run.': 'Վազիր դաշտի շուրջը և դիպչիր բոլոր 8 դրոշակներին, քանի ժամանակը չի սպառվել։ Վազելու համար լծակը հրիր եզրից դուրս։',

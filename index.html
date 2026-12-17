@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;600;700;800&family=PT+Sans:wght@400;700&family=Rubik+Mono+One&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <div id="stage">
@@ -72,6 +72,7 @@
       <li data-t><b>Left thumb</b> walk; push further out to run</li>
       <li data-t><b>Right thumb</b> drag to look, pinch to zoom</li>
       <li data-t><b>E</b> use, get in the car · tap the round <b>map</b> or the <b>task</b> to open it</li>
+      <li class="hometip" data-t><b>Full screen on iPhone:</b> Share → Add to Home Screen</li>
     </ul>
     <p class="note" data-t>A stylised Vanadzor. Street and place names follow OpenStreetMap; the layout is compressed and not to scale.</p>
   </div>
@@ -101,30 +102,35 @@
 <div id="touch">
   <div id="joyzone"></div>
   <div id="joy"><div id="knob"></div></div>
+  <div id="wheel"><svg viewBox="-100 -100 200 200" aria-hidden="true">
+    <circle r="86" fill="none" stroke="#0b0908" stroke-width="22"/><circle r="86" fill="none" stroke="#2b2522" stroke-width="17"/><circle r="90" fill="none" stroke="#5d544d" stroke-width="2" opacity="0.8"/>
+    <path d="M-79 -8 Q-40 -20 0 -18 Q40 -20 79 -8 L79 10 Q40 12 22 26 L10 80 L-10 80 L-22 26 Q-40 12 -79 10 Z" fill="#231e1b" stroke="#4b423c" stroke-width="2"/>
+    <circle r="25" fill="#2f2825" stroke="#6a6058" stroke-width="2"/><path d="M-9 4 Q0 -13 9 4 L0 10 Z" fill="none" stroke="#c9bda9" stroke-width="2.5"/>
+    <rect x="-5" y="-97" width="10" height="22" rx="2" fill="#ffcf6b"/></svg></div>
   <button id="tMenu" data-ta aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <button id="tE"><b>E</b><span></span></button>
   <button id="tJump" class="foot" data-t>Jump</button>
-  <button id="tGas" class="drive" data-t>Gas</button>
-  <button id="tBrake" class="drive" data-t>Brake</button>
+  <button id="tGas" class="drive"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12 4l9 11h-5.5v5h-7v-5H3z"/></svg><span data-t>Forward</span></button>
+  <button id="tBrake" class="drive"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12 20l9-11h-5.5V4h-7v5H3z"/></svg><span data-t>Reverse</span></button>
   <button id="tHorn" class="drive" data-ta aria-label="Horn"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   <button id="tRadio" class="drive" data-ta aria-label="Car radio"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M9 18.2V5.5L20 3v12.8a3 3 0 1 1-2-2.8V7.4l-7 1.6v9.2a3 3 0 1 1-2-2.8z"/></svg></button>
 </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/util.js?v=9"></script>
-<script src="js/screen.js?v=9"></script>
-<script src="js/i18n.js?v=9"></script>
-<script src="js/fx.js?v=9"></script>
-<script src="js/models.js?v=9"></script>
-<script src="js/nature.js?v=9"></script>
-<script src="js/buildings.js?v=9"></script>
-<script src="js/playground.js?v=9"></script>
-<script src="js/extras.js?v=9"></script>
-<script src="js/noy-data.js?v=9"></script>
-<script src="js/noyemberyan.js?v=9"></script>
-<script src="js/world.js?v=9"></script>
-<script src="js/radio.js?v=9"></script>
-<script src="js/game.js?v=9"></script>
+<script src="js/util.js?v=11"></script>
+<script src="js/screen.js?v=11"></script>
+<script src="js/i18n.js?v=11"></script>
+<script src="js/fx.js?v=11"></script>
+<script src="js/models.js?v=11"></script>
+<script src="js/nature.js?v=11"></script>
+<script src="js/buildings.js?v=11"></script>
+<script src="js/playground.js?v=11"></script>
+<script src="js/extras.js?v=11"></script>
+<script src="js/noy-data.js?v=11"></script>
+<script src="js/noyemberyan.js?v=11"></script>
+<script src="js/world.js?v=11"></script>
+<script src="js/radio.js?v=11"></script>
+<script src="js/game.js?v=11"></script>
 </body>
 </html>

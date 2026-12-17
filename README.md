@@ -33,7 +33,7 @@ Positions and sizes are true to scale. It is today's map: some buildings may be 
 ## Phones and tablets
 
 The game is always horizontal: on Android it goes full screen and locks to landscape, on iPhone the page turns itself while the phone is upright.
-The left thumb walks (push past the edge of the stick to run), the right thumb looks, two fingers zoom. In the car there are Gas, Brake, Horn and Radio buttons.
+The left thumb walks (push past the edge of the stick to run), the right thumb looks, two fingers zoom. In the car there are a steering wheel (left thumb), Forward, Reverse, Horn and Radio buttons.
 Cars to borrow stand in every town: look for the yellow car signs on the map. "Go by bus" on the map takes you to another town from anywhere, with the car if you sit in it.
 Tap the round map or the task to open it. Graphics, season, sound, view and time are in the menu. "Add to Home Screen" (`manifest.json`) opens it without browser bars.
 

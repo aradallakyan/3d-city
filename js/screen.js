@@ -19,10 +19,15 @@
   layout();
   addEventListener('resize', layout); // registered before the renderer's own handler
   addEventListener('orientationchange', () => [120, 450].forEach((t) => setTimeout(() => dispatchEvent(new Event('resize')), t))); // Safari reports the new size late
+  S.isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  S.leave = () => { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f) Promise.resolve(f.call(document)).catch(() => {}); };
   S.full = () => {
+    if (S.isFull()) return;
     const f = root.requestFullscreen || root.webkitRequestFullscreen; if (!f) return;
     try { Promise.resolve(f.call(root, { navigationUI: 'hide' })).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) { /* not allowed here: the page is turned instead */ }
   };
   S.canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+  // an iPhone has no full screen for pages, only for pages opened from the home screen: say so on the title
+  if (S.touch && !S.canFull && !navigator.standalone && !any('(display-mode: fullscreen)') && !any('(display-mode: standalone)')) root.classList.add('nofull');
   if (S.touch) for (const n of ['gesturestart', 'dblclick', 'contextmenu']) addEventListener(n, (e) => e.preventDefault(), { passive: false });
 })();

@@ -732,8 +732,8 @@
   }
   function enterCar(f) {
     if (f.m !== car) { car = f.m; C = f.C; car.add(spot, spot.target); } // the headlights go with the driver
-    P.inCar = true; hero.g.visible = false; driver(true);
-    toast(f.name, isTouch ? 'Gas and Brake on the right, steer with the stick on the left.' : 'W/S drive · A/D steer · Space brake · R radio · E get out', 3000);
+    releaseStick(); P.inCar = true; hero.g.visible = false; driver(true);
+    toast(f.name, isTouch ? 'Forward and reverse on the right, the steering wheel on the left.' : 'W/S drive · A/D steer · Space brake · R radio · E get out', 3000);
     VZ.Radio.setCar(true);
     if (!radioUsed) { radioUsed = true; VZ.Radio.turnOn(); }
     $('radio').classList.add('on');
@@ -742,7 +742,7 @@
     if (Math.abs(C.v) > 3) { toast('Slow down first', ''); return; }
     const lx = C.x + Math.cos(C.h) * 1.8, lz = C.z - Math.sin(C.h) * 1.8;
     P.x = lx; P.z = lz; collide(P, 0.4); P.y = VZ.ground(P.x, P.z);
-    P.inCar = false; hero.g.visible = !firstPerson; C.v = 0; driver(false);
+    releaseStick(); P.inCar = false; hero.g.visible = !firstPerson; C.v = 0; driver(false);
     VZ.Radio.setCar(false);
     $('radio').classList.remove('on');
   }
@@ -836,12 +836,24 @@
   });
 
   /* touch controls: the left thumb walks (the stick appears where it lands), the right thumb looks, two fingers zoom */
+  let releaseStick = () => {}; // let go of the stick or wheel when getting in or out
   let questPin = false, questT = 0; // the task text is open on a phone: pinned by a tap, or for a few seconds after it changes
   if (isTouch) {
-    const SC = VZ.screen, jy = $('joy'), knob = $('knob'), eyes = new Map();
+    const SC = VZ.screen, jy = $('joy'), knob = $('knob'), wheel = $('wheel'), eyes = new Map();
+    // in the car the left thumb turns a steering wheel instead: it follows the finger round and springs back when let go
+    let wheeling = false, wa = 0, wp = [0, 0];
+    const FULL = 110; // degrees of wheel for full lock
+    const wheelTo = (x, y) => {
+      const r = SC.rect(wheel), R = r.width / 2, cx = r.left + R, cy = r.top + R, px = wp[0] - cx, py = wp[1] - cy, qx = x - cx, qy = y - cy;
+      let d = (Math.atan2(qy, qx) - Math.atan2(py, px)) * (180 / PI); if (d > 180) d -= 360; else if (d < -180) d += 360;
+      if (Math.min(Math.hypot(px, py), Math.hypot(qx, qy)) < R * 0.4) d = ((x - wp[0]) / R) * 70; // near the hub an angle means nothing: slide sideways
+      wa = clamp(wa + d, -FULL - 20, FULL + 20); wp = [x, y]; joy.x = clamp(wa / FULL, -1, 1); joy.y = 0;
+      wheel.firstElementChild.style.transform = `rotate(${wa}deg)`;
+    };
     let jid = null, jc = [0, 0], pinch = 0;
     const stickAt = (x, y) => { jy.style.left = x + 'px'; jy.style.top = y + 'px'; jy.style.bottom = 'auto'; };
-    const stickHome = () => { jid = null; joy.x = joy.y = 0; joy.active = touchRun = false; knob.style.transform = jy.style.left = jy.style.top = jy.style.bottom = ''; jy.classList.remove('held', 'run'); };
+    const stickHome = () => { jid = null; joy.x = joy.y = 0; joy.active = touchRun = false; knob.style.transform = jy.style.left = jy.style.top = jy.style.bottom = ''; jy.classList.remove('held', 'run'); wheeling = false; wa = 0; wheel.firstElementChild.style.transform = ''; wheel.classList.remove('held'); };
+    releaseStick = stickHome;
     const stickTo = (x, y) => {
       const R = jy.offsetWidth / 2; let dx = (x - jc[0]) / R, dy = (y - jc[1]) / R; const l = Math.hypot(dx, dy);
       touchRun = !P.inCar && l > 1.12; jy.classList.toggle('run', touchRun);
@@ -852,6 +864,7 @@
     $('joyzone').addEventListener('touchstart', (e) => {
       if (e.cancelable) e.preventDefault(); if (jid !== null) return;
       const t = e.changedTouches[0], z = SC.rect($('joyzone')), R = jy.offsetWidth / 2, [x, y] = SC.pt(t.clientX, t.clientY);
+      if (P.inCar) { jid = t.identifier; wheeling = joy.active = true; wp = [x, y]; wheel.classList.add('held'); return; }
       jid = t.identifier; jc = [Math.max(R + 6, x), clamp(y, z.top + R * 0.6, SC.h - R - 6)]; stickAt(jc[0] - R, jc[1] - R);
       joy.active = true; jy.classList.add('held'); stickTo(x, y);
     }, { passive: false });
@@ -859,7 +872,7 @@
     addEventListener('touchmove', (e) => {
       for (const t of e.changedTouches) {
         const [x, y] = SC.pt(t.clientX, t.clientY), p = eyes.get(t.identifier);
-        if (t.identifier === jid) stickTo(x, y);
+        if (t.identifier === jid) { if (wheeling) wheelTo(x, y); else stickTo(x, y); }
         else if (p) { if (eyes.size === 1 && started && !paused) look((x - p[0]) * 2.2, (y - p[1]) * 2.2); p[0] = x; p[1] = y; }
       }
       if (eyes.size === 2) { const [m, n] = [...eyes.values()], d = Math.hypot(m[0] - n[0], m[1] - n[1]); if (pinch) camDist = clamp((camDist * pinch) / d, 3, 16); pinch = d; }
@@ -899,7 +912,7 @@
     [() => ['Graphics: {0}', QUAL[quality].name], changeQuality], [() => (season === 'winter' ? 'Winter' : 'Autumn'), changeSeason], [() => (AU.on ? 'Sound on' : 'Sound off'), changeSound],
     [() => (firstPerson ? 'First-person view' : 'Third-person view'), changeView], [() => (fast ? 'Time ×20' : 'Normal time'), () => { fast = !fast; }],
   ];
-  if (isTouch && VZ.screen.canFull) OPTS.push([() => 'Full screen', () => VZ.screen.full()]);
+  if (VZ.screen.canFull) { OPTS.push([() => (VZ.screen.isFull() ? 'Leave full screen' : 'Full screen'), () => (VZ.screen.isFull() ? VZ.screen.leave() : VZ.screen.full())]); for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => paintOpts()); }
   const optB = OPTS.map(([, f]) => { const b = document.createElement('button'); b.addEventListener('click', () => { f(); paintOpts(); }); $('opts').append(b); return b; });
   function paintOpts() { OPTS.forEach(([l], i) => { optB[i].textContent = VZ.t(l()); }); }
 
@@ -910,6 +923,7 @@
     $('pause').classList.toggle('on', paused); armed = false; $('restart').textContent = VZ.t('New game'); paintOpts();
   }
   $('resume').addEventListener('click', () => {
+    if (isTouch) VZ.screen.full(); // a phone leaves full screen whenever the app is switched
     togglePause(false);
   });
   let armed = false; // a new game wipes the saved one, so it takes two presses
@@ -1738,7 +1752,7 @@
   $('start').addEventListener('click', () => {
     if ($('start').disabled) return;
     started = true; questT = 12;
-    if (isTouch) VZ.screen.full();
+    VZ.screen.full();
     $('title').classList.add('off');
     $('hud').classList.add('on');
     if (isTouch) $('touch').classList.add('on');
