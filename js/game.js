@@ -3,7 +3,7 @@
   const { R, pick, ss, clamp, lerp } = VZ;
   const PI = Math.PI;
   const $ = (id) => document.getElementById(id);
-  const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  const isTouch = VZ.screen.touch;
 
   /* ---------- renderer / scene ---------- */
   const renderer = new THREE.WebGLRenderer({ antialias: false, stencil: false, powerPreference: 'high-performance' });
@@ -22,9 +22,9 @@
     retro: { name: 'Retro pixels', pr: 0.4, msaa: 0, shadow: 1024, span: 70, rays: false, retro: true },
   };
   const QORDER = ['high', 'medium', 'low', 'retro'];
-  let quality = 'high';
-  try { quality = localStorage.getItem('vanadzor93-quality') || 'high'; } catch (e) { /* storage off */ }
-  if (!QUAL[quality]) quality = 'high';
+  let quality = isTouch ? 'medium' : 'high';
+  try { quality = localStorage.getItem('vanadzor93-quality') || quality; } catch (e) { /* storage off */ }
+  if (!QUAL[quality]) quality = 'medium';
   let qualityPinned = false;
   try { qualityPinned = !!localStorage.getItem('vanadzor93-quality'); } catch (e) { /* storage off */ }
   const smokeU = { map: { value: VZ.smokeSprite() }, color: { value: new THREE.Color(1, 1, 1) }, scale: { value: 400 } };
@@ -33,12 +33,12 @@
     const q = QUAL[quality], dpr = Math.min(devicePixelRatio || 1, 2);
     const pr = q.retro ? Math.max(0.35, dpr * 0.4) : Math.min(dpr, q.pr) * resScale;
     renderer.setPixelRatio(pr);
-    renderer.setSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / innerHeight;
+    renderer.setSize(VZ.screen.w, VZ.screen.h);
+    camera.aspect = VZ.screen.w / VZ.screen.h;
     camera.updateProjectionMatrix();
     const v = new THREE.Vector2(); renderer.getDrawingBufferSize(v);
     VZ.FX.setSize(v.x, v.y, q.msaa);
-    smokeU.scale.value = innerHeight * pr * 0.87;
+    smokeU.scale.value = VZ.screen.h * pr * 0.87;
     renderer.domElement.classList.toggle('retro', !!q.retro);
   }
   function applyQuality() {
@@ -144,7 +144,7 @@
   const gk = (i, j) => i * 100000 + j;
   function buildGrid() {
     // tree trunks are solid, except right next to task spots, firewood, cassettes and the parked Zhiguli
-    const spots = [...Object.values(W.poi), ...W.logs, ...W.tapes, C].filter((p) => p && p.x !== undefined);
+    const spots = [...Object.values(W.poi), ...W.logs, ...W.tapes, ...(W.persimmons || []), ...W.strays, C].filter((p) => p && p.x !== undefined);
     const trunks = VZ.trees.list.filter((t) => !spots.some((p) => Math.hypot(p.x - t.x, p.z - t.z) < 3.5)).map((t) => { const r = t.h * 0.02; return { minX: t.x - r, maxX: t.x + r, minZ: t.z - r, maxZ: t.z + r }; });
     for (const c of W.colliders.concat(trunks)) {
       for (let i = Math.floor(c.minX / CELL); i <= Math.floor(c.maxX / CELL); i++)
@@ -183,6 +183,7 @@
       if (o.x > a - r && o.x < b + r) { o.z = o.z < 205 ? 205 - 1.8 - r : 205 + 1.8 + r; hit = true; }
     }
     if (o.x > 12000) { o.x = clamp(o.x, VZ.SX - 2600, VZ.SX + 2600); o.z = clamp(o.z, -2600, 2600); }
+    else if (o.x < -12000) { o.x = clamp(o.x, VZ.NX - 1200, VZ.NX + 1200); o.z = clamp(o.z, -1200, 1200); }
     else { o.x = clamp(o.x, -1250, 1250); o.z = clamp(o.z, -1250, 1250); }
     return hit;
   }
@@ -311,8 +312,8 @@
   let tod = 16.4, dayN = 1, fast = false, power = false;
   let started = false, paused = false, firstPerson = false;
   let yaw = 0.3, pitch = 0.35, camDist = 7, lastMouse = -9;
-  const inv = { bread: 0, wood: 0, kero: 0, water: 0, med: 0, socks: 0, petrol: 0, flour: 0 };
-  const ITEMS = { bread: 'Bread', wood: 'Firewood', kero: 'Kerosene', water: 'Water canister', med: 'Medicine', socks: 'Wool socks', petrol: 'Petrol', flour: 'Sack of flour' };
+  const inv = { bread: 0, wood: 0, kero: 0, water: 0, med: 0, socks: 0, petrol: 0, flour: 0, persimmon: 0, lavash: 0, aid: 0, parcel: 0, honey: 0, books: 0, letters: 0, flags: 0, flowers: 0, jam: 0 };
+  const ITEMS = { bread: 'Bread', wood: 'Firewood', kero: 'Kerosene', water: 'Water canister', med: 'Medicine', socks: 'Wool socks', petrol: 'Petrol', flour: 'Sack of flour', persimmon: 'Persimmons', lavash: 'Warm lavash', aid: 'Aid box', parcel: 'Parcel for Berd', honey: 'Jar of honey', books: 'Box of books', letters: 'Letters delivered', flags: 'Flags', flowers: 'Carnations', jam: 'Jar of fig jam' };
   let tapesGot = [];
   let qi = 0, busy = null, cousin = null;
   const advance = () => setQuest(qi + 1);
@@ -358,25 +359,86 @@
       act: () => startWait('Weighing the flour…', 2.5, 0.4, () => { inv.flour = 1; pickupSnd(); toast('A sack of flour', 'Iranian flour, 25 kg. Heavy. The Zhiguli would help.'); advance(); }) },
     { k: 'aunt', ch: 3, title: 'Paravakar', desc: 'Take the road from the north-east corner of the city up into the hills to Paravakar. Aunt Anahit’s house is next to the school, with a blue gate and a walnut tree. Press E at the gate.',
       target: () => W.poi.aunt, r: 5, car: true, hint: 'E — knock on aunt Anahit’s gate',
-      act: () => { inv.flour = 0; pickupSnd(); toast('Aunt Anahit', '“Flour! Now I can bake lavash. Before you go: the shepherd lost three sheep up on the slopes. Can you find them?”', 7000); advance(); } },
+      act: () => { inv.flour = 0; pickupSnd(); toast('Aunt Anahit', '“Flour! Now I can bake lavash. While the tonir heats up, pick the last persimmons in the garden for your grandmother.”', 7000); advance(); } },
+    { k: 'persimmon', ch: 3, title: 'Winter persimmons', desc: 'The persimmons stay on the bare trees until the frost makes them sweet. Pick 6 in the garden behind aunt Anahit’s house.',
+      collect: { list: () => W.persimmons, n: 6, r: 1.7, item: 'persimmon', mk: fruitMesh }, target: () => nearestPick(),
+      done: () => { toast('Six persimmons', '“Sweet as honey after the frost. Now: the shepherd lost three sheep up on the slopes. Can you find them?”', 6500); advance(); } },
     { k: 'sheep', ch: 3, title: 'Lost sheep', desc: 'Three sheep wandered off from the flock above the village. Find them on the slopes and walk up to each one to send it back to the flock.', target: () => nearestStray() },
+    { k: 'post', ch: 3, title: 'Lavash for the post', desc: 'The village boys keep watch at the border post on the east edge of Paravakar: sandbags, a watchtower and a flag. Bring them aunt Anahit’s lavash (press E).',
+      target: () => W.poi.post, r: 6, hint: 'E — hand over the lavash',
+      act: () => { inv.lavash = 0; pickupSnd(); toast('The sentry', '“Lavash! Tell Anahit we kiss her hands. Quiet today: only the dogs barking across the valley.”', 6500); advance(); } },
+    { k: 'stone', ch: 3, title: 'The old woman’s stone', desc: 'Paravakar means “the old woman’s stone”. The rock stands at the west end of the village, past the cemetery lane. Go and see it.', target: () => W.poi.stone, arrive: 6,
+      done: () => { pickupSnd(); toast('Պառավաքար', 'Seen from the lane, the rock does look like a bent old woman in a shawl.', 6000); advance(); } },
     { k: 'summit', ch: 3, title: 'The mountain above Paravakar', desc: 'Follow the footpath from the east end of the village up the mountain to the cross on the summit.', target: () => W.poi.summit, arrive: 6,
       done: () => { doneSnd(); toast('On the summit', 'Paravakar below, the whole city and the Pambak valley beyond. On a clear day, the mountains of Lori.', 7000); advance(); } },
-    { k: 'free', ch: 4, title: 'Free roam', desc: 'All errands done. Explore Vanadzor and Paravakar, find the 8 cassette tapes, or take the bus to Berd in Shamshadin (E at the bus stop on the station square).', target: () => null },
+    { k: 'aid', ch: 4, title: 'Humanitarian aid', desc: 'Back in the city. Aid boxes are being handed out by list at the Palace of Culture on Hayk Square: one per family. Join the queue at the steps (press E).',
+      target: () => W.poi.palace, r: 8, hint: 'E — queue for the aid box',
+      act: () => startWait('They are reading the list, building by building…', 4, 1.4, () => { inv.aid = 1; inv.persimmon = 0; pickupSnd(); toast('One aid box', 'Powdered milk, rice, vegetable oil and a packet of candles.'); advance(); }) },
+    { k: 'domik', ch: 4, title: 'The domiks', desc: 'Mother says half the box goes to her friend Seda. Her family lost their flat in the earthquake of 1988 and still lives in a domik, a metal hut, in the row beyond the last bridge in the south-west. Find the fire by the huts and press E.',
+      target: () => W.poi.domik, r: 8, car: true, hint: 'E — give Seda the aid box',
+      act: () => { inv.aid = 0; pickupSnd(); toast('Seda', '“Five winters in this tin box. But come in, come in: the stove is hot and there is tea.”', 6500); advance(); } },
+    { k: 'neighbour', ch: 4, title: 'A knock on the door', desc: 'Go home to building 12. The neighbour, Mrs Varduhi, has had a fever for three days and the ambulance has no petrol. Knock on her door (press E).',
+      target: () => W.poi.home, r: 6, hint: 'E — knock on Mrs Varduhi’s door',
+      act: () => { toast('Mrs Varduhi', '“I can walk, child, I can walk… just slowly.” She cannot. Get her to the hospital.', 5000); advance(); } },
+    { k: 'hospital', ch: 4, title: 'To the hospital!', desc: 'Drive Mrs Varduhi to the city hospital (ՀԻՎԱՆԴԱՆՈՑ) on Shirakatsi street, north of the centre, before the clock runs out. The Zhiguli is parked outside.',
+      target: () => W.poi.hospital, r: 26, car: true, hint: 'E — help her inside', limit: 95,
+      act: () => { removeCousin(); inv.parcel = 1; doneSnd(); toast('In good hands', 'The doctor nods: “You came in time.” At home, mother has packed a parcel for uncle Hrach in Berd.', 7000); advance(); },
+      fail: () => { removeCousin(); beep(160, 0.5, 'sawtooth', 0.12); toast('Too slow', 'A neighbour’s Moskvich took her in the end. Go back to building 12 and try again.', 6000); setQuest(QUESTS.findIndex((x) => x.k === 'neighbour')); } },
+    { k: 'bus', ch: 5, title: 'The bus to Berd', desc: 'Carry mother’s parcel to uncle Hrach in Berd, in the Shamshadin district of Tavush. The bus leaves from the stop on the station square (press E there).',
+      target: () => W.poi.busV, tick: () => { if (inS() && !busy) advance(); } },
+    { k: 'parcel', ch: 5, title: 'Uncle Hrach', desc: 'Uncle Hrach is a dispatcher at the Berd bus station. Find him at the door of the station building (ԱՎՏՈԿԱՅԱՆ) and press E.',
+      target: () => W.poi.hrach, r: 5, hint: 'E — give uncle Hrach the parcel',
+      act: () => { inv.parcel = 0; inv.honey = 1; pickupSnd(); toast('Uncle Hrach', '“Coffee! Soap! Your mother is a saint. Take this honey, and do not leave Berd without seeing the fortress.”', 7000); advance(); } },
+    { k: 'fort', ch: 5, title: 'The Tavush fortress', desc: 'West of the town a road crosses the river; from its end a footpath zigzags up the hill to the ruins of the Tavush fortress. Climb to the walls.', target: () => W.poi.fort, arrive: 14,
+      done: () => { doneSnd(); toast('Tavush fortress', 'A thousand years of wind in these walls. Berd, “the fortress”, lies below in the valley.', 7000); advance(); } },
+    { k: 'monastery', ch: 5, title: 'Nor Varagavank', desc: 'Follow the road north from Berd up the valley towards Varagavan. On the terrace just below the village stands the monastery of Nor Varagavank. Light a candle for the family at the church door (press E).',
+      target: () => W.poi.monastery, r: 6, car: true, hint: 'E — light a candle',
+      act: () => startWait('Lighting a candle…', 3, 0.2, () => { doneSnd(); toast('Nor Varagavank', 'The flame holds in the draught. For grandmother, for uncle Armen at his post, for the lights to come back.', 7000); advance(); }) },
+    { k: 'back', ch: 5, title: 'The road home', desc: 'It is a long way back over the pass. Take the bus to Vanadzor from the Berd bus station (press E at the shelter).',
+      target: () => W.poi.busV, tick: () => { if (reg() === 0 && !busy) { inv.honey = 0; doneSnd(); toast('Home again', 'Honey from Shamshadin on the table, and the whole family asking about Berd.', 7000); advance(); } } },
+    { k: 'nbus', ch: 6, title: 'The bus to Noyemberyan', desc: 'Cousin Gayane has found work as a teacher in Noyemberyan, a border town in the north of Tavush. Take her box of books there. The bus leaves from the second stop on the station square (press E there).',
+      target: () => W.poi.busVN, tick: () => { if (reg() === 2 && !busy) advance(); } },
+    { k: 'nschool', ch: 6, title: 'Books for School No. 2', desc: 'Carry the books to School No. 2 on Dprotsakanneri street, uphill from the bus station. Press E at the door.',
+      target: () => W.poi.nschool, r: 6, car: true, hint: 'E — hand over the books',
+      act: () => { inv.books = 0; pickupSnd(); toast('The headmistress', '“Books! We teach three classes around one stove. Tell Gayane we start on Monday. And could you look in at the post office? The postman is ill.”', 7000); advance(); } },
+    { k: 'npost', ch: 6, title: 'The postman is ill', desc: 'Go to the post office (ՓՈՍՏ) on November 29 street, the main street of the town, and ask how you can help (press E).',
+      target: () => W.poi.npost, r: 6, car: true, hint: 'E — ask about the letters',
+      act: () => { pickupSnd(); toast('The postmistress', '“Five letters from the soldiers at the front. Their mothers have been waiting for three weeks. Take them round, please.”', 6500); advance(); } },
+    { k: 'nletters', ch: 6, title: 'Letters from the front', desc: 'Deliver the 5 letters on foot, one to each street. The marker shows the nearest address; the street names are on blue plates.',
+      collect: { list: () => W.letters, n: 5, r: 2.6, item: 'letters', mk: letterMesh }, target: () => nearestPick(),
+      done: () => { inv.letters = 0; doneSnd(); toast('All five delivered', 'At the last gate a woman reads her letter standing in the snow, then reads it aloud to the whole street.', 7000); advance(); } },
+    { k: 'nrace', ch: 6, title: 'The boys at the stadium', desc: 'There is shouting from the town stadium. Go and see what the boys are up to (press E).',
+      target: () => W.poi.nstad, r: 7, hint: 'E — talk to the boys',
+      act: () => { pickupSnd(); toast('The boys', '“From Vanadzor? They say nobody runs there, they only stand in queues. One lap, eight flags. Ready?”', 5000); advance(); } },
+    { k: 'nlap', ch: 6, title: 'One lap in the snow', desc: 'Run round the pitch and touch all 8 flags before the time is up. Hold Shift to run.', descT: 'Run round the pitch and touch all 8 flags before the time is up. Push the stick past its edge to run.', limit: 60,
+      collect: { list: () => W.nflags, n: 8, r: 2.4, item: 'flags', mk: flagMesh }, target: () => nearestPick(),
+      done: () => { inv.flags = 0; doneSnd(); toast('A new record', '“Not bad for someone from the city!” They let you take the first penalty.', 6000); advance(); },
+      fail: () => { inv.flags = 0; beep(160, 0.5, 'sawtooth', 0.12); toast('Out of breath', 'The boys are laughing. Talk to them to try again.', 5000); setQuest(QUESTS.findIndex((x) => x.k === 'nrace')); } },
+    { k: 'nsargis', ch: 6, title: 'The salty biscuit', desc: 'The feast of Saint Sargis is near. The young eat a salty biscuit and go to bed thirsty: whoever brings water in the dream is the one they will marry. Light a candle at Surb Sargis church, east of the main street (press E at the door).',
+      target: () => W.poi.nsargis, r: 6, car: true, hint: 'E — light a candle',
+      act: () => startWait('Lighting a candle…', 3, 0.4, () => { inv.flowers = 2; doneSnd(); toast('Surb Sargis', 'An old woman presses a biscuit and two carnations into your hand: “The biscuit is for you. The flowers are for my father, up at the memorial. My legs will not carry me.”', 8000); advance(); }) },
+    { k: 'nmem', ch: 6, title: 'Two carnations', desc: 'The memorial to the fallen of 1941–45 stands above the main street, a kilometre to the north. Lay the flowers there (press E).',
+      target: () => W.poi.nmem, r: 6, car: true, hint: 'E — lay the flowers',
+      act: () => { inv.flowers = 0; inv.jam = 1; doneSnd(); toast('At the memorial', 'The snow is quiet here. On the way down somebody’s grandmother stops you and gives you a jar of fig jam “for the road”.', 7000); advance(); } },
+    { k: 'nback', ch: 6, title: 'Back to Vanadzor', desc: 'It is getting late. Take the bus home from the Noyemberyan bus station, beside the park (press E at the shelter).',
+      target: () => W.poi.busVN, tick: () => { if (reg() === 0 && !busy) { inv.jam = 0; doneSnd(); toast('Fig jam and tea', 'The lamp is lit, the kettle sings, and Gayane asks about every street of her new town.', 7000); advance(); } } },
+    { k: 'free', ch: 7, title: 'Free roam', desc: 'All errands done. Explore Vanadzor, Paravakar, Shamshadin and Noyemberyan, and find the 8 cassette tapes. The buses leave from the station square.', target: () => null },
   ];
+  const OLD_KEYS = ['bread', 'wood', 'kero', 'home', 'water', 'med', 'grandma', 'petrol', 'duc', 'train', 'evening', 'flour', 'aunt', 'sheep', 'summit', 'aid'];
   const NTASK = QUESTS.length - 1;
-  let fuel = 0.3, startInS = false;
+  let fuel = 0.3, startR = 0;
 
   /* ---------- save ---------- */
   const SAVE = 'vanadzor93-save';
   function save() {
-    try { localStorage.setItem(SAVE, JSON.stringify({ qi, inv, tapesGot, season, tod, fuel, sh: inS() })); } catch (e) { /* storage off */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ qk: QUESTS[qi].k, inv, tapesGot, season, tod, fuel, v: 2, rg: reg(), marks })); } catch (e) { /* storage off */ }
   }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE) || 'null');
       if (!s) return false;
-      qi = s.qi || 0; Object.assign(inv, s.inv || {}); tapesGot = s.tapesGot || []; season = s.season || 'winter'; tod = s.tod ?? tod; fuel = s.fuel ?? fuel; startInS = !!s.sh;
+      const key = s.qk === 'free' && !(s.v >= 2) ? 'nbus' : s.qk || OLD_KEYS[s.qi | 0] || 'bread'; // games finished before Noyemberyan was added go on to it; older saves stored a position in the (shorter) task list
+      qi = Math.max(0, QUESTS.findIndex((q) => q.k === key)); Object.assign(inv, s.inv || {}); tapesGot = s.tapesGot || []; marks = (s.marks || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXMARK * 2); season = s.season || 'winter'; tod = s.tod ?? tod; fuel = s.fuel ?? fuel; startR = s.rg ?? (s.sh ? 1 : 0);
       return true;
     } catch (e) { return false; }
   }
@@ -422,8 +484,8 @@
   /* ---------- HUD ---------- */
   let toastT = 0;
   function toast(title, sub = '', ms = 3800) {
-    $('toast').querySelector('b').textContent = title;
-    $('toast').querySelector('span').textContent = sub;
+    $('toast').querySelector('b').textContent = VZ.t(title);
+    $('toast').querySelector('span').textContent = VZ.t(sub);
     $('toast').classList.add('on');
     toastT = ms / 1000;
   }
@@ -431,20 +493,61 @@
   function nextPower() { return tod < 7 ? 7 : tod < 19 ? 19 : 7; }
   function renderQuest() {
     const q = QUESTS[qi];
-    $('qstep').textContent = qi < NTASK ? `Chapter ${q.ch} · Task ${qi + 1} of ${NTASK}` : 'All tasks done';
-    $('qtitle').textContent = q.k === 'wood' ? `${q.title} (${inv.wood}/5)` : q.k === 'sheep' && strays.length ? `${q.title} (${strays.filter((s) => s.got).length}/3)` : q.title;
-    $('qdesc').textContent = q.desc;
+    $('qstep').textContent = VZ.t(qi < NTASK ? ['Chapter {0} · Task {1} of {2}', q.ch, qi + 1, NTASK] : 'All tasks done');
+    const ttl = VZ.t(q.title);
+    $('qtitle').textContent = q.k === 'wood' ? `${ttl} (${inv.wood}/5)` : q.collect ? `${ttl} (${inv[q.collect.item]}/${q.collect.n})` : q.k === 'sheep' && strays.length ? `${ttl} (${strays.filter((s) => s.got).length}/3)` : ttl;
+    $('qdesc').textContent = VZ.t((isTouch && q.descT) || q.desc);
     const items = Object.keys(ITEMS).filter((k) => inv[k] > 0);
-    $('inv').innerHTML = items.length ? items.map((k) => `<li class="got">${ITEMS[k]}<b>${inv[k]}</b></li>`).join('') : '<li>Empty hands</li>';
-    $('tapes').textContent = `Cassettes ${tapesGot.length}/8`;
+    $('inv').innerHTML = items.length ? items.map((k) => `<li class="got">${VZ.t(ITEMS[k])}<b>${inv[k]}</b></li>`).join('') : `<li>${VZ.t('Empty hands')}</li>`;
+    $('tapes').textContent = VZ.t(['Cassettes {0}/8', tapesGot.length]);
   }
   function setQuest(i) {
     qi = Math.min(i, QUESTS.length - 1);
+    enterQuest();
     renderQuest();
-    if (QUESTS[qi].k === 'wood') spawnLogs();
-    if (QUESTS[qi].k === 'evening' && !cousin) spawnCousin();
-    if (QUESTS[qi].k === 'sheep') spawnStrays();
+    questT = 12;
     save();
+  }
+  // set up whatever the current task needs in the world (also after loading a save)
+  function enterQuest() {
+    const q = QUESTS[qi];
+    qTimer = q.limit || 0;
+    if (q.k === 'wood') spawnLogs();
+    if (q.k === 'evening' && !cousin) spawnCousin();
+    if (q.k === 'hospital') { removeCousin(); spawnCousin({ coat: '#3a3038', pants: '#2a2a2e', hat: 'scarf', woman: true }); }
+    if (q.k === 'sheep') spawnStrays();
+    if (q.collect) spawnPicks(q.collect); else clearPicks();
+  }
+  /* things to gather on foot */
+  let picks = [], qTimer = 0;
+  function clearPicks() { picks.forEach((p) => scene.remove(p.m)); picks = []; }
+  function spawnPicks(cfg) {
+    clearPicks(); inv[cfg.item] = 0;
+    picks = cfg.list().map((p) => { const m = cfg.mk(); m.position.set(p.x, VZ.ground(p.x, p.z) + 1.25, p.z); scene.add(m); return { m, p, got: false }; });
+  }
+  function nearestPick() {
+    let best = null, bd = 1e9; const o = P.inCar ? C : P;
+    for (const s of picks) if (!s.got) { const d = Math.hypot(s.p.x - o.x, s.p.z - o.z); if (d < bd) { bd = d; best = s.p; } }
+    return best;
+  }
+  function fruitMesh() {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 9), VZ.mat({ color: '#e8742a', roughness: 0.45, emissive: '#7a2a05', emissiveIntensity: 0.6 })); m.scale.y = 0.86; g.add(m);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.03, 6), VZ.col('#5a6a32')); cap.position.y = 0.14; g.add(cap);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeU.map.value, color: 0xffa040, transparent: true, opacity: 0.45, depthWrite: false })); glow.scale.set(1.1, 1.1, 1); g.add(glow);
+    return g;
+  }
+
+  function glowOn(g, color, s) { const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeU.map.value, color, transparent: true, opacity: 0.45, depthWrite: false })); w.scale.set(s, s, 1); g.add(w); return g; }
+  function letterMesh() {
+    const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.03), VZ.mat({ color: '#efe6d0', roughness: 0.8, emissive: '#6a6048', emissiveIntensity: 0.5 })); g.add(m);
+    for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.01), VZ.col('#b8473c')); st.position.set(0.22 * s, 0.11, 0.02 * s); g.add(st); }
+    return glowOn(g, 0xfff0c0, 1.5);
+  }
+  function flagMesh() {
+    const g = new THREE.Group(), p = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.7, 6), VZ.col('#d8d0c0')); p.position.y = -0.35; g.add(p);
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.36, 0.02), VZ.mat({ color: '#e0402c', roughness: 0.7, emissive: '#7a1808', emissiveIntensity: 0.6 })); f.position.set(0.28, 0.3, 0); g.add(f);
+    return glowOn(g, 0xff7050, 1.5);
   }
 
   /* ---------- quest logic ---------- */
@@ -490,28 +593,32 @@
     if (QUESTS[qi].k === 'sheep' && !P.inCar) for (const s of strays) if (!s.got && Math.hypot(s.p.x - P.x, s.p.z - P.z) < 3) {
       s.got = true; s.run = 20; pickupSnd();
       const left = strays.filter((x) => !x.got).length;
-      if (!left) { toast('All three sheep are back', 'The shepherd waves his stick from across the slope. Aunt Anahit will hear about this.'); advance(); }
-      else { toast('Baa!', `The sheep trots back to the flock. ${left} to go.`); renderQuest(); }
+      if (!left) { inv.lavash = 1; toast('All three sheep are back', 'The shepherd waves his stick. Aunt Anahit hands you a stack of lavash: “For the boys at the post, while it is warm.”', 6500); advance(); }
+      else { toast('Baa!', ['The sheep trots back to the flock. {0} to go.', left]); renderQuest(); }
     }
   }
 
   function startWait(label, secs, hours, done) {
-    busy = { t: 0, secs, hours, done };
-    $('bar').querySelector('span').textContent = label;
+    busy = { t: 0, secs, hours, done, label };
+    $('bar').querySelector('span').textContent = VZ.t(label);
     $('bar').classList.add('on');
   }
   /* ---------- travel between Vanadzor and Shamshadin ---------- */
-  const inS = () => VZ.inShamshadin(P.inCar ? C.x : P.x);
+  const reg = () => VZ.region(P.inCar ? C.x : P.x), inS = () => reg() === 1, REGION = ['Vanadzor', 'Shamshadin', 'Noyemberyan'];
+  const stopIn = (r) => W.stops.find((s) => VZ.region(s.p.x) === r).p;
+  // the stop to walk to when the target is in another region: the right bus from Vanadzor, or the one back to it
+  const stopFor = (t) => (reg() ? stopIn(reg()) : W.stops.find((s) => s.to === VZ.region(t.x)).p);
   function travel(to, after) {
     const f = $('fade');
     f.classList.add('on');
     busy = { t: 0, secs: 1e9, hours: 0, done: () => {} };
     setTimeout(() => {
-      const dest = to === 1 ? W.poi.busS : W.poi.busV;
+      const dest = to ? stopIn(to) : W.stops.find((s) => s.to === reg()).p;
       const dx = dest.x + (to === 1 ? 4 : 0), dz = dest.z + (to === 1 ? 0 : 3);
       if (P.inCar) { C.x = dx + 3; C.z = dz; C.v = 0; C.h = to === 1 ? 0 : PI / 2; car.position.set(C.x, VZ.ground(C.x, C.z), C.z); }
       P.x = dx; P.z = dz; P.y = VZ.ground(P.x, P.z);
       hero.g.position.set(P.x, P.y, P.z);
+      if (cousin) cousin.p.g.position.set(P.x + 1.5, P.y, P.z + 1.5);
       camera.position.set(P.x, P.y + 6, P.z + 8);
       tod += 3.5; if (tod >= 24) { tod -= 24; dayN++; }
       envDirty = true;
@@ -521,12 +628,19 @@
       save();
     }, 1100);
   }
+  function ride(to) {
+    if (to === 2 && QUESTS[qi].k === 'nbus') inv.books = 1;
+    travel(to, () => toast(['Vanadzor', 'Berd, Shamshadin', 'Noyemberyan'][to], ['Back over the pass to Vanadzor.', 'The bus winds down through the forests of Tavush.', 'Down the Debed gorge, past Alaverdi, and up into the hills by the border.'][to]));
+  }
   function busStopNear() {
     const o = P.inCar ? C : P;
-    const s = inS() ? W.poi.busS : W.poi.busV;
-    return Math.hypot(s.x - o.x, s.z - o.z) < 6;
+    return W.stops.find((s) => Math.hypot(s.p.x - o.x, s.p.z - o.z) < 9);
   }
 
+  function petrolNear() {
+    const o = P.inCar ? C : P, s = W.poi.petrol;
+    return fuel < 0.85 && Math.hypot(C.x - s.x, C.z - s.z) < 14 && Math.hypot(s.x - o.x, s.z - o.z) < 9;
+  }
   function questNear() {
     const q = QUESTS[qi];
     if (!q.act || (P.inCar && !q.car)) return null;
@@ -537,19 +651,23 @@
     if (busy || !started) return;
     const q = questNear();
     if (q) { if (P.inCar && Math.abs(C.v) > 2) { toast('Stop the car first', ''); return; } C.v = 0; q.act(); return; }
-    if (busStopNear()) {
+    if (petrolNear()) {
       if (P.inCar && Math.abs(C.v) > 2) { toast('Stop the car first', ''); return; }
-      const to = inS() ? 0 : 1;
-      travel(to, () => toast(to ? 'Berd, Shamshadin' : 'Vanadzor', to ? 'The bus winds down through the forests of Tavush.' : 'Back over the pass to Vanadzor.'));
+      C.v = 0; startWait('Pouring petrol from jars through a funnel…', 2.5, 0.3, () => { fuel = 1; pickupSnd(); toast('The tank is full', 'It costs half of father’s salary.'); save(); });
+      return;
+    }
+    if (carFirst()) { enterCar(carFirst()); return; }
+    if (!P.inCar && busStopNear()) { // in a car E always means getting out; the map button takes the car along
+      ride(busStopNear().to);
       return;
     }
     if (P.inCar) { exitCar(); return; }
-    if (Math.hypot(C.x - P.x, C.z - P.z) < 4.5) { enterCar(); return; }
+    if (carNear()) enterCar(carNear());
   }
   /* cousin Gayane follows you on foot after the train */
-  function spawnCousin() {
+  function spawnCousin(look) {
     if (cousin) return;
-    const p = VZ.makePerson({ coat: '#7a2a3a', pants: '#2a2a40', hat: 'scarf' });
+    const p = VZ.makePerson(look || { coat: '#7a2a3a', pants: '#2a2a40', hat: 'scarf' });
     const o = P.inCar ? C : P;
     p.g.position.set(o.x + 1.5, VZ.ground(o.x + 1.5, o.z), o.z + 1.5); scene.add(p.g);
     cousin = { p, ph: 0 };
@@ -575,9 +693,47 @@
     VZ.poseWalk(cousin.p, cousin.ph, sp > 0.3 ? 0.55 : 0);
   }
   let radioUsed = false;
-  function enterCar() {
-    P.inCar = true; hero.g.visible = false; car.userData.driver.g.visible = true;
-    toast('Zhiguli 2106', 'W/S drive · A/D steer · Space brake · R radio · E get out', 3000);
+  /* cars to borrow: one near each important place, in every town. The one last driven is `car` / `C`. */
+  const fleet = [];
+  function setupFleet() {
+    const arrow = new THREE.ConeGeometry(0.28, 0.55, 4).rotateX(PI), am = new THREE.MeshBasicMaterial({ color: 0xffcf6b, transparent: true, opacity: 0.9 });
+    const add = (m, c, name) => { const a = new THREE.Mesh(arrow, am); a.position.y = 2.7; m.add(a); fleet.push({ m, C: c, name, a }); };
+    add(car, C, 'Zhiguli 2106');
+    const segs = []; for (const p of W.paths) for (let i = 0; i < p.pts.length; i++) { const a = p.pts[i], b = p.pts[(i + 1) % p.pts.length]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 900) segs.push([a[0], a[1], b[0], b[1]]); }
+    const toRoad = (x, z, near) => { let best = 1e9, h = 0; for (const [ax, az, bx, bz] of near) { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < best) { best = d; h = Math.atan2(dx, dz); } } return [best, h]; };
+    for (const [k, type, color, name] of [['busN', 'niva', '#a02a20', 'Niva'], ['nschool', 'vaz2101', '#7fa2b8', 'Zhiguli 2101'], ['nhosp', 'volga', '#2c3c62', 'Volga'], ['busS', 'niva', '#4f6b48', 'Niva'], ['fort', 'uaz', '#5b7a52', 'UAZ'], ['monastery', 'vaz2101', '#a02a20', 'Zhiguli 2101'], ['station', 'vaz2107', '#e8e2d0', 'Zhiguli 2107'], ['paravakar', 'niva', '#cdb040', 'Niva']]) {
+      const p = W.poi[k]; if (!p) continue;
+      const near = segs.filter((s) => Math.min(Math.hypot(s[0] - p.x, s[1] - p.z), Math.hypot(s[2] - p.x, s[3] - p.z)) < 500);
+      let best = null;
+      for (let r = 10; r < 75; r += 3) for (let a = 0; a < 24; a++) { // free, level ground beside the road and clear of the bus stop
+        const x = p.x + Math.cos((a * PI) / 12) * r, z = p.z + Math.sin((a * PI) / 12) * r, [rd, h0] = near.length ? toRoad(x, z, near) : [8, 0];
+        if (rd < 5.5 || collide({ x, z }, 3) || W.stops.some((s) => Math.hypot(s.p.x - x, s.p.z - z) < 13) || fleet.some((f) => Math.hypot(f.C.x - x, f.C.z - z) < 8)) continue;
+        const h = [h0, h0 + PI].find((q) => [4, 7, 10, 13, 16, 19].every((d) => !collide({ x: x + Math.sin(q) * d, z: z + Math.cos(q) * d }, 1.4))); if (h === undefined) continue; // room to drive off
+        const ys = [[2, 0], [-2, 0], [0, 2], [0, -2]].map(([i, j]) => VZ.ground(x + i, z + j)), slope = Math.max(...ys) - Math.min(...ys), score = r + Math.min(60, rd - 5.5) * 1.5 + slope * 25;
+        if (!best || score < best.score) best = { score, x, z, h };
+      }
+      if (!best) continue;
+      const m = VZ.makeCar(type, color, true, { steer: true, driver: true }), c = { x: best.x, z: best.z, h: best.h, v: 0, steer: 0 }, sx = Math.sin(c.h) * 1.3, sz = Math.cos(c.h) * 1.3;
+      if (m.userData.driver) m.userData.driver.g.visible = false; m.userData.detail = null; // the distance detail would put the driver back
+      m.rotation.order = 'YXZ'; m.position.set(c.x, VZ.ground(c.x, c.z), c.z); m.rotation.set(-Math.atan2(VZ.ground(c.x + sx, c.z + sz) - VZ.ground(c.x - sx, c.z - sz), 2.6), c.h, 0);
+      scene.add(m); VZ.lod.push({ o: m, d: 450 }); add(m, c, name);
+    }
+  }
+  const carDist = (f) => Math.hypot(f.C.x - P.x, f.C.z - P.z);
+  function carNear() { const f = fleet.reduce((a, b) => (carDist(b) < carDist(a) ? b : a)); return carDist(f) < 4.5 ? f : null; }
+  // on foot, right beside a car at a bus stop: E means the car
+  function carFirst() { const f = !P.inCar && carNear(), s = f && busStopNear(); return s && carDist(f) < Math.hypot(s.p.x - P.x, s.p.z - P.z) ? f : null; }
+  const driver = (on) => { if (car.userData.driver) car.userData.driver.g.visible = on; for (const f of fleet) f.a.visible = !(on && f.m === car); };
+  function drawCars(g, PX, PZ, s, S) {
+    for (const f of fleet) {
+      if (P.inCar && f.C === C) continue; const x = PX(f.C.x), y = PZ(f.C.z); if (x < 0 || y < 0 || x > S || y > S) continue;
+      g.fillStyle = '#1d1a17'; g.fillRect(x - s - 1, y - s * 0.6 - 1, s * 2 + 2, s * 1.2 + 2); g.fillStyle = '#ffc233'; g.fillRect(x - s, y - s * 0.6, s * 2, s * 1.2); g.fillStyle = '#1d1a17'; g.fillRect(x - s * 0.4, y - s * 0.6, s * 0.8, s * 1.2);
+    }
+  }
+  function enterCar(f) {
+    if (f.m !== car) { car = f.m; C = f.C; car.add(spot, spot.target); } // the headlights go with the driver
+    P.inCar = true; hero.g.visible = false; driver(true);
+    toast(f.name, isTouch ? 'Gas and Brake on the right, steer with the stick on the left.' : 'W/S drive · A/D steer · Space brake · R radio · E get out', 3000);
     VZ.Radio.setCar(true);
     if (!radioUsed) { radioUsed = true; VZ.Radio.turnOn(); }
     $('radio').classList.add('on');
@@ -586,7 +742,7 @@
     if (Math.abs(C.v) > 3) { toast('Slow down first', ''); return; }
     const lx = C.x + Math.cos(C.h) * 1.8, lz = C.z - Math.sin(C.h) * 1.8;
     P.x = lx; P.z = lz; collide(P, 0.4); P.y = VZ.ground(P.x, P.z);
-    P.inCar = false; hero.g.visible = !firstPerson; C.v = 0; car.userData.driver.g.visible = false;
+    P.inCar = false; hero.g.visible = !firstPerson; C.v = 0; driver(false);
     VZ.Radio.setCar(false);
     $('radio').classList.remove('on');
   }
@@ -600,6 +756,12 @@
         else renderQuest();
       }
     }
+    if (q.collect && !P.inCar) for (const s of picks) if (!s.got && Math.hypot(s.p.x - P.x, s.p.z - P.z) < q.collect.r) {
+      s.got = true; scene.remove(s.m); inv[q.collect.item]++; pickupSnd();
+      if (inv[q.collect.item] >= q.collect.n) { clearPicks(); q.done(); return; }
+      renderQuest();
+    }
+    if (q.tick) { q.tick(); if (QUESTS[qi] !== q) return; }
     const at = q.arrive && q.target();
     if (at && !busy && Math.hypot(at.x - o.x, at.z - o.z) < q.arrive) {
       if (P.inCar) { if (Math.abs(C.v) < 2) { exitCar(); } else return; }
@@ -608,7 +770,7 @@
     }
     for (const t of tapes) if (!t.got && Math.hypot(t.p.x - o.x, t.p.z - o.z) < 2) {
       t.got = true; scene.remove(t.m); tapesGot.push(t.i); pickupSnd();
-      toast(`Cassette ${tapesGot.length}/8`, pick(['Bootleg mix — Armenian estrada', 'Russian rock, copied ten times', 'Charles Aznavour, side B', 'Modern Talking, hand-written label', 'Kino — Gruppa krovi', 'Arthur Meschian, live']));
+      toast(['Cassette {0}/8', tapesGot.length], pick(['Bootleg mix — Armenian estrada', 'Russian rock, copied ten times', 'Charles Aznavour, side B', 'Modern Talking, hand-written label', 'Kino — Gruppa krovi', 'Arthur Meschian, live']));
       renderQuest(); save();
       if (tapesGot.length === 8) setTimeout(() => toast('All 8 cassettes found', 'The whole courtyard will hear these.'), 2600);
     }
@@ -626,11 +788,14 @@
     switch (e.code) {
       case 'KeyE': case 'KeyF': action(); break;
       case 'KeyM': toggleMap(); break;
+      case 'Equal': case 'NumpadAdd': if ($('bigmap').classList.contains('on')) mapZoom(1.5); break;
+      case 'Minus': case 'NumpadSubtract': if ($('bigmap').classList.contains('on')) mapZoom(1 / 1.5); break;
       case 'KeyT': fast = !fast; toast(fast ? 'Time ×20' : 'Normal time', ''); break;
-      case 'KeyP': setQuality(QORDER[(QORDER.indexOf(quality) + 1) % QORDER.length], true); toast('Graphics: ' + QUAL[quality].name, 'Press P to change'); break;
-      case 'KeyO': season = season === 'winter' ? 'autumn' : 'winter'; applySeason(); toast(season === 'winter' ? 'Winter' : 'Autumn', ''); save(); break;
-      case 'KeyV': firstPerson = !firstPerson; hero.g.visible = !firstPerson && !P.inCar; break;
-      case 'KeyN': AU.on = !AU.on; if (AU.master) AU.master.gain.value = AU.on ? 0.55 : 0; toast(AU.on ? 'Sound on' : 'Sound off', ''); break;
+      case 'KeyP': changeQuality(); toast(['Graphics: {0}', QUAL[quality].name], 'Press P to change'); break;
+      case 'KeyO': changeSeason(); toast(season === 'winter' ? 'Winter' : 'Autumn', ''); break;
+      case 'KeyV': changeView(); break;
+      case 'KeyG': VZ.setLang(VZ.getLang() === 'hy' ? 'en' : 'hy'); break;
+      case 'KeyN': changeSound(); toast(AU.on ? 'Sound on' : 'Sound off', ''); break;
       case 'KeyH': if (P.inCar) honk(); break;
       case 'KeyR': if (P.inCar) VZ.Radio.toggle(); break;
       case 'BracketRight': case 'Period': if (P.inCar) VZ.Radio.next(); break;
@@ -670,83 +835,224 @@
     else if (started && lockedOnce) { unlockedAt = performance.now(); toast('Mouse free', 'Hold the left button and drag to look', 2500); }
   });
 
-  /* touch controls */
+  /* touch controls: the left thumb walks (the stick appears where it lands), the right thumb looks, two fingers zoom */
+  let questPin = false, questT = 0; // the task text is open on a phone: pinned by a tap, or for a few seconds after it changes
   if (isTouch) {
-    const jz = $('joy'), knob = $('knob');
-    let jid = null, lid = null, lx = 0, ly = 0;
-    const jr = () => jz.getBoundingClientRect();
-    jz.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; jid = t.identifier; joy.active = true; e.preventDefault(); }, { passive: false });
-    cvs.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; }, { passive: true });
+    const SC = VZ.screen, jy = $('joy'), knob = $('knob'), eyes = new Map();
+    let jid = null, jc = [0, 0], pinch = 0;
+    const stickAt = (x, y) => { jy.style.left = x + 'px'; jy.style.top = y + 'px'; jy.style.bottom = 'auto'; };
+    const stickHome = () => { jid = null; joy.x = joy.y = 0; joy.active = touchRun = false; knob.style.transform = jy.style.left = jy.style.top = jy.style.bottom = ''; jy.classList.remove('held', 'run'); };
+    const stickTo = (x, y) => {
+      const R = jy.offsetWidth / 2; let dx = (x - jc[0]) / R, dy = (y - jc[1]) / R; const l = Math.hypot(dx, dy);
+      touchRun = !P.inCar && l > 1.12; jy.classList.toggle('run', touchRun);
+      if (l > 1) { dx /= l; dy /= l; }
+      joy.x = l < 0.12 ? 0 : dx; joy.y = l < 0.12 ? 0 : -dy;
+      knob.style.transform = `translate(${dx * R * 0.62}px,${dy * R * 0.62}px)`;
+    };
+    $('joyzone').addEventListener('touchstart', (e) => {
+      if (e.cancelable) e.preventDefault(); if (jid !== null) return;
+      const t = e.changedTouches[0], z = SC.rect($('joyzone')), R = jy.offsetWidth / 2, [x, y] = SC.pt(t.clientX, t.clientY);
+      jid = t.identifier; jc = [Math.max(R + 6, x), clamp(y, z.top + R * 0.6, SC.h - R - 6)]; stickAt(jc[0] - R, jc[1] - R);
+      joy.active = true; jy.classList.add('held'); stickTo(x, y);
+    }, { passive: false });
+    cvs.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); for (const t of e.changedTouches) eyes.set(t.identifier, SC.pt(t.clientX, t.clientY)); pinch = 0; }, { passive: false });
     addEventListener('touchmove', (e) => {
       for (const t of e.changedTouches) {
-        if (t.identifier === jid) {
-          const r = jr(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-          let dx = (t.clientX - cx) / (r.width / 2), dy = (t.clientY - cy) / (r.height / 2);
-          const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
-          joy.x = dx; joy.y = -dy;
-          knob.style.transform = `translate(${dx * 38}px,${dy * 38}px)`;
-        } else if (t.identifier === lid && started) {
-          look((t.clientX - lx) * 2.2, (t.clientY - ly) * 2.2); lx = t.clientX; ly = t.clientY;
-        }
+        const [x, y] = SC.pt(t.clientX, t.clientY), p = eyes.get(t.identifier);
+        if (t.identifier === jid) stickTo(x, y);
+        else if (p) { if (eyes.size === 1 && started && !paused) look((x - p[0]) * 2.2, (y - p[1]) * 2.2); p[0] = x; p[1] = y; }
       }
+      if (eyes.size === 2) { const [m, n] = [...eyes.values()], d = Math.hypot(m[0] - n[0], m[1] - n[1]); if (pinch) camDist = clamp((camDist * pinch) / d, 3, 16); pinch = d; }
     }, { passive: true });
-    addEventListener('touchend', (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === jid) { jid = null; joy.x = joy.y = 0; joy.active = false; knob.style.transform = ''; }
-        if (t.identifier === lid) lid = null;
-      }
-    });
-    const hold = (id, on, off) => { const b = $(id); b.addEventListener('touchstart', (e) => { e.preventDefault(); on(); }, { passive: false }); b.addEventListener('touchend', (e) => { e.preventDefault(); off && off(); }); };
-    hold('tE', action);
-    hold('tRun', () => { touchRun = true; keys.Space = P.inCar; }, () => { touchRun = false; keys.Space = false; });
-    hold('tJump', () => { touchJump = true; }, () => { touchJump = false; });
-    hold('tMap', toggleMap);
+    const lift = (e) => { for (const t of e.changedTouches) { if (t.identifier === jid) stickHome(); eyes.delete(t.identifier); pinch = 0; } };
+    addEventListener('touchend', lift); addEventListener('touchcancel', lift);
+    const hold = (id, on, off) => {
+      const b = $(id), up = (e) => { if (e.cancelable) e.preventDefault(); b.classList.remove('down'); if (off) off(); };
+      b.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); b.classList.add('down'); on(); }, { passive: false });
+      b.addEventListener('touchend', up); b.addEventListener('touchcancel', up);
+    };
+    hold('tE', () => action()); hold('tJump', () => { touchJump = true; }, () => { touchJump = false; });
+    hold('tGas', () => { keys.KeyW = true; }, () => { keys.KeyW = false; }); hold('tBrake', () => { keys.KeyS = true; }, () => { keys.KeyS = false; });
+    hold('tHorn', () => honk());
+    const tap = (id, f) => $(id).addEventListener('click', (e) => { e.stopPropagation(); f(); });
+    tap('tRadio', () => { if (P.inCar) radioUI(!$('radio').classList.contains('show')); });
+    tap('tMenu', () => togglePause(true)); tap('mini', () => toggleMap()); tap('hint', () => action());
+    tap('quest', () => { radioUI(false); const open = $('quest').classList.contains('open'); questPin = !open; questT = 0; $('quest').classList.toggle('open', !open); });
+    tap('status', () => $('status').classList.toggle('open'));
+    // leaving the app: let go of everything and stop the clock
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) return; stickHome(); eyes.clear(); touchJump = false; for (const k in keys) keys[k] = false; document.querySelectorAll('#touch .down').forEach((b) => b.classList.remove('down')); if (started) togglePause(true); });
   }
+  function radioUI(on) { $('radio').classList.toggle('show', on); $('tRadio').classList.toggle('lit', on); $('hud').classList.toggle('radio', on); }
+  function touchTick() {
+    if (!P.inCar && $('hud').classList.contains('radio')) radioUI(false);
+    $('quest').classList.toggle('open', toastT <= 0 && (questPin || questT > 0) && !$('hud').classList.contains('radio'));
+    $('touch').classList.toggle('car', P.inCar); $('hud').classList.toggle('car', P.inCar);
+    $('tE').querySelector('span').textContent = VZ.t(P.inCar ? 'Get out' : 'Use'); $('tE').classList.toggle('lit', $('hint').classList.contains('on'));
+  }
+
+  /* settings in the pause menu: the same things the keys do, for phones and for those who do not read key lists */
+  const changeQuality = () => setQuality(QORDER[(QORDER.indexOf(quality) + 1) % QORDER.length], true);
+  const changeSeason = () => { season = season === 'winter' ? 'autumn' : 'winter'; applySeason(); save(); };
+  const changeView = () => { firstPerson = !firstPerson; hero.g.visible = !firstPerson && !P.inCar; };
+  const changeSound = () => { AU.on = !AU.on; if (AU.master) AU.master.gain.value = AU.on ? 0.55 : 0; };
+  const OPTS = [
+    [() => ['Graphics: {0}', QUAL[quality].name], changeQuality], [() => (season === 'winter' ? 'Winter' : 'Autumn'), changeSeason], [() => (AU.on ? 'Sound on' : 'Sound off'), changeSound],
+    [() => (firstPerson ? 'First-person view' : 'Third-person view'), changeView], [() => (fast ? 'Time ×20' : 'Normal time'), () => { fast = !fast; }],
+  ];
+  if (isTouch && VZ.screen.canFull) OPTS.push([() => 'Full screen', () => VZ.screen.full()]);
+  const optB = OPTS.map(([, f]) => { const b = document.createElement('button'); b.addEventListener('click', () => { f(); paintOpts(); }); $('opts').append(b); return b; });
+  function paintOpts() { OPTS.forEach(([l], i) => { optB[i].textContent = VZ.t(l()); }); }
 
   function togglePause(force) {
     if (!started) return;
     paused = force ?? !paused;
     if (paused && document.pointerLockElement) document.exitPointerLock();
-    $('pause').classList.toggle('on', paused);
+    $('pause').classList.toggle('on', paused); armed = false; $('restart').textContent = VZ.t('New game'); paintOpts();
   }
   $('resume').addEventListener('click', () => {
     togglePause(false);
   });
+  let armed = false; // a new game wipes the saved one, so it takes two presses
   $('restart').addEventListener('click', () => {
+    if (!armed) { armed = true; $('restart').textContent = VZ.t('Erase the saved game? Press again'); return; }
     try { localStorage.removeItem(SAVE); } catch (e) { /* ignore */ }
     location.reload();
   });
 
   /* ---------- big map ---------- */
+  let mapR = null; // the town chosen on the map; null: the one the player is in
+  const mreg = () => mapR ?? reg();
+  const BUS = ['Vanadzor: press “Go by bus”, or walk to the green ring at the bus station.', 'Shamshadin: press “Go by bus”, or walk to the green ring on the station square in Vanadzor.', 'Noyemberyan: press “Go by bus”, or walk to the second green ring on the station square in Vanadzor.'];
+  const mapCap = () => VZ.t(mreg() !== reg() ? BUS[mreg()] : [isTouch ? '{0}, 1993 · pinch to zoom, drag to move, tap to mark' : '{0}, 1993 · wheel zooms, drag moves, click sets or removes a mark · M closes', ['Vanadzor', 'Shamshadin (Tavush)', 'Noyemberyan (Tavush)'][reg()]]);
   function toggleMap() {
     const on = !$('bigmap').classList.contains('on');
     $('bigmap').classList.toggle('on', on);
     if (on && document.pointerLockElement) document.exitPointerLock();
-    if (on) { drawBigMap(); $('mapcap').textContent = `${inS() ? 'Shamshadin (Tavush)' : 'Vanadzor'}, 1993 · press M or click to close`; }
+    if (on) { mapR = null; MV.rg = -1; paintTabs(); drawBigMap(); $('mapcap').textContent = mapCap(); }
   }
-  $('bigmap').addEventListener('click', toggleMap);
+  $('bigmap').addEventListener('click', (e) => { if (e.target === $('bigmap')) toggleMap(); });
+  /* the big map can be zoomed and dragged; clicking it drops a mark that also shows on the minimap and as a blue beam in the world */
+  const MV = { zoom: 1, cx: 0, cz: 0, rg: -1 }, MAXMARK = 6;
+  let marks = [];
+  function mapView() {
+    const ri = mreg(), rg = W.regions[ri], half = rg.half || 800;
+    if (MV.rg !== ri) { MV.rg = ri; MV.zoom = 1; MV.cx = rg.cx; MV.cz = rg.cz; }
+    const span = (ri ? 2 * half : 1560) / MV.zoom, lim = half - span / 2;
+    MV.cx = clamp(MV.cx, rg.cx - lim, rg.cx + lim); MV.cz = clamp(MV.cz, rg.cz - lim, rg.cz + lim);
+    return { rg, span, x0: MV.cx - span / 2, z0: MV.cz - span / 2 };
+  }
+  function mapZoom(f, wx = MV.cx, wz = MV.cz) {
+    const nz = clamp(MV.zoom * f, 1, mreg() === 2 ? 8 : 5), k = MV.zoom / nz;
+    MV.cx = wx + (MV.cx - wx) * k; MV.cz = wz + (MV.cz - wz) * k; MV.zoom = nz; drawBigMap();
+  }
+  function toggleMark(wx, wz, pick) {
+    const i = marks.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick);
+    if (i >= 0) { marks.splice(i, 1); beep(330, 0.08, 'triangle', 0.1); }
+    else { if (marks.filter((m) => VZ.region(m.x) === mreg()).length >= MAXMARK) marks.splice(marks.findIndex((m) => VZ.region(m.x) === mreg()), 1); marks.push({ x: Math.round(wx), z: Math.round(wz) }); beep(880, 0.08, 'triangle', 0.12); }
+    save(); drawBigMap();
+  }
+  {
+    const c = $('bigc'), pts = new Map();
+    let moved = 0, pinch = 0;
+    const SC = VZ.screen, at = (e) => { const r = SC.rect(c), v = mapView(), [x, y] = SC.pt(e.clientX, e.clientY); return [v.x0 + ((x - r.left) / r.width) * v.span, v.z0 + ((y - r.top) / r.height) * v.span, v.span / r.width]; };
+    c.addEventListener('wheel', (e) => { e.preventDefault(); const [wx, wz] = at(e); mapZoom(e.deltaY < 0 ? 1.25 : 0.8, wx, wz); }, { passive: false });
+    c.addEventListener('pointerdown', (e) => { if (e.button > 0) return; try { c.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } pts.set(e.pointerId, SC.pt(e.clientX, e.clientY)); if (pts.size === 1) moved = 0; else moved = 99; pinch = 0; });
+    c.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      const m = at(e)[2], [x, y] = SC.pt(e.clientX, e.clientY), dx = x - p[0], dy = y - p[1];
+      p[0] = x; p[1] = y;
+      if (pts.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > (isTouch ? 10 : 5)) { MV.cx -= dx * m; MV.cz -= dy * m; c.classList.add('drag'); drawBigMap(); } }
+      else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) mapZoom(d / pinch); pinch = d; }
+    });
+    const up = (e) => {
+      if (!pts.has(e.pointerId)) return;
+      const one = pts.size === 1; pts.delete(e.pointerId); c.classList.remove('drag'); pinch = 0;
+      if (one && moved <= (isTouch ? 10 : 5) && e.type === 'pointerup') { const [wx, wz, m] = at(e); toggleMark(wx, wz, (isTouch ? 22 : 12) * m); }
+    };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
+    const btn = (id, f) => $(id).addEventListener('click', (e) => { e.stopPropagation(); f(); e.currentTarget.blur(); });
+    btn('mzIn', () => mapZoom(1.5)); btn('mzOut', () => mapZoom(1 / 1.5));
+    btn('mzMe', () => { if (mreg() !== reg()) showRegion(null); const o = P.inCar ? C : P; MV.cx = o.x; MV.cz = o.z; if (MV.zoom < 2) MV.zoom = 2.5; drawBigMap(); });
+    btn('mzClear', () => { marks = marks.filter((m) => VZ.region(m.x) !== mreg()); save(); drawBigMap(); });
+    btn('mzClose', toggleMap);
+    btn('mzGo', () => { // by bus, straight from the map
+      const to = mreg(), o = P.inCar ? C : P; if (busy || to === reg()) return;
+      toggleMap();
+      if (P.inCar && Math.abs(C.v) > 2) { toast('Stop the car first', ''); return; }
+      if (!P.inCar && !P.ground) P.y = VZ.ground(o.x, o.z);
+      ride(to);
+    });
+  }
+  function paintTabs() { $('mzGo').hidden = mreg() === reg(); [...$('maptabs').children].forEach((b, i) => b.classList.toggle('sel', i === mreg())); }
+  function showRegion(r) { mapR = r === reg() ? null : r; paintTabs(); drawBigMap(); $('mapcap').textContent = mapCap(); }
+  [...$('maptabs').children].forEach((b, i) => b.addEventListener('click', (e) => { e.stopPropagation(); showRegion(i); b.blur(); }));
+  const markBeams = [];
+  function updateMarks() {
+    const o = P.inCar ? C : P, here = reg();
+    while (markBeams.length < MAXMARK) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+      b.visible = false; scene.add(b); markBeams.push(b);
+    }
+    let k = 0;
+    for (let i = marks.length - 1; i >= 0; i--) {
+      const m = marks[i]; if (VZ.region(m.x) !== here) continue;
+      if (started && !paused && Math.hypot(m.x - o.x, m.z - o.z) < 5) { marks.splice(i, 1); pickupSnd(); toast('Mark reached', '', 2200); save(); continue; }
+      const b = markBeams[k++]; if (!b) break; b.visible = true; b.position.set(m.x, VZ.ground(m.x, m.z) + 30, m.z);
+    }
+    for (; k < markBeams.length; k++) markBeams[k].visible = false;
+  }
+  function drawMarks(g, PX, PZ, r, S) {
+    const here = S ? reg() : mreg(); let n = 0;
+    for (const m of marks) {
+      if (VZ.region(m.x) !== here) continue; n++;
+      let x = PX(m.x), y = PZ(m.z);
+      if (S) { const lim = S / 2 - 7, dx = x - S / 2, dy = y - S / 2, q = Math.max(Math.abs(dx), Math.abs(dy)); if (q > lim) { x = S / 2 + (dx * lim) / q; y = S / 2 + (dy * lim) / q; } }
+      g.fillStyle = '#1f7ae0'; g.strokeStyle = '#fff'; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+      if (!S) { g.fillStyle = '#fff'; g.font = '700 10px "PT Sans", "Noto Sans Armenian", sans-serif'; g.textAlign = 'center'; g.fillText(String(n), x, y + 3.5); }
+    }
+  }
   function drawBigMap() {
-    const c = $('bigc'), g = c.getContext('2d'), S = c.width;
-    // show the city core: x/z in [-560, 760] → crop of the 1600m map
-    const rg = W.regions[inS() ? 1 : 0], ms = rg.scale;
-    const span = inS() ? 1600 : 1560, x0 = rg.cx - span / 2, z0 = rg.cz - span / 2, sc = S / span;
+    const c = $('bigc'), g = c.getContext('2d'), dp = isTouch ? 2 : 1, S = isTouch ? Math.round(VZ.screen.rect(c).height) || 340 : 640; // on a phone drawn at its real size, so the names stay readable
+    if (c.width !== S * dp) c.width = c.height = S * dp;
+    g.setTransform(dp, 0, 0, dp, 0, 0);
+    const { rg, span, x0, z0 } = mapView(), ms = rg.scale, sc = S / span;
     g.imageSmoothingEnabled = true;
     g.fillStyle = '#ddd6c6'; g.fillRect(0, 0, S, S);
-    g.drawImage(rg.map, (x0 - rg.cx + 800) * ms, (z0 - rg.cz + 800) * ms, span * ms, span * ms, 0, 0, S, S);
+    g.drawImage(rg.map, (x0 - rg.cx + (rg.half || 800)) * ms, (z0 - rg.cz + (rg.half || 800)) * ms, span * ms, span * ms, 0, 0, S, S);
     const PX = (x) => (x - x0) * sc, PZ = (z) => (z - z0) * sc;
-    g.font = '600 12px "PT Sans", sans-serif'; g.textAlign = 'center';
-    for (const p of W.pois) {
-      if (VZ.inShamshadin(p.x) !== inS()) continue;
-      g.fillStyle = '#1d1a17'; g.beginPath(); g.arc(PX(p.x), PZ(p.z), 3, 0, 7); g.fill();
-      g.fillStyle = 'rgba(255,250,240,0.85)'; const w = g.measureText(p.name).width + 8;
-      g.fillRect(PX(p.x) - w / 2, PZ(p.z) - 21, w, 15);
-      g.fillStyle = '#1d1a17'; g.fillText(p.name, PX(p.x), PZ(p.z) - 10);
+    g.font = '600 12px "PT Sans", "Noto Sans Armenian", sans-serif'; g.textAlign = 'center';
+    // a name that would cover another one is left out (its dot stays); zooming in makes room for it
+    const used = [], fits = (x, y, w, h) => { if (used.some((u) => x < u[0] + u[2] && x + w > u[0] && y < u[1] + u[3] && y + h > u[1])) return false; used.push([x, y, w, h]); return true; };
+    for (const p of [...W.pois].sort((a, b) => !!b.bus - !!a.bus)) { // the bus stops get their labels first
+      const x = PX(p.x), y = PZ(p.z);
+      if (VZ.region(p.x) !== mreg() || x < 0 || x > S || y < 0 || y > S) continue;
+      g.fillStyle = '#1d1a17'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill();
+      const name = VZ.t(p.name), w = g.measureText(name).width + 8, lx = clamp(x - w / 2, 2, S - w - 2), ly = y < 24 || p.below ? y + 6 : y - 21;
+      if (!fits(lx, ly, w, 15)) continue;
+      g.fillStyle = 'rgba(255,250,240,0.85)'; g.fillRect(lx, ly, w, 15);
+      g.fillStyle = '#1d1a17'; g.fillText(name, lx + w / 2, ly + 11);
+    }
+    {
+      g.font = 'italic 600 10px "PT Sans", "Noto Sans Armenian", sans-serif'; g.fillStyle = '#7a6e60';
+      for (const st of W.streets) {
+        if (VZ.region(st.x) !== mreg()) continue;
+        const x = PX(st.x), y = PZ(st.z), name = VZ.t(st.n), w = g.measureText(name).width;
+        if (!(st.v ? fits(x - 6, y - w / 2, 12, w) : fits(x - w / 2, y - 6, w, 12))) continue;
+        g.save(); g.translate(x, y); if (st.v) g.rotate(-PI / 2); g.fillText(name, 0, 3.5); g.restore();
+      }
     }
     let t = QUESTS[qi].target();
-    if (t && VZ.inShamshadin(t.x) !== inS()) t = inS() ? W.poi.busS : W.poi.busV;
+    if (t && VZ.region(t.x) !== mreg()) t = mreg() === reg() ? stopFor(t) : null;
     if (t) { g.fillStyle = '#e8562f'; g.beginPath(); g.arc(PX(t.x), PZ(t.z), 7, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+    drawCars(g, PX, PZ, 6, S); drawMarks(g, PX, PZ, 8);
     const o = P.inCar ? C : P;
-    drawArrow(g, PX(o.x), PZ(o.z), P.inCar ? C.h : P.face, 9);
+    if (mreg() === reg()) drawArrow(g, PX(o.x), PZ(o.z), P.inCar ? C.h : P.face, 9);
+    // scale bar
+    const bar = [1000, 500, 200, 100, 50, 20].find((b) => b * sc < 150) || 20;
+    g.fillStyle = 'rgba(255,250,240,0.85)'; g.fillRect(12, S - 30, bar * sc + 12, 20); g.fillStyle = '#1d1a17'; g.fillRect(18, S - 16, bar * sc, 2); g.fillRect(18, S - 20, 2, 6); g.fillRect(16 + bar * sc, S - 20, 2, 6);
+    g.font = '600 10px "PT Sans", "Noto Sans Armenian", sans-serif'; g.textAlign = 'left'; g.fillText(VZ.t(bar >= 1000 ? '1 km' : ['{0} m', bar]), 22, S - 19);
   }
   function drawArrow(g, x, y, h, s) {
     g.save(); g.translate(x, y); g.rotate(-h + PI);
@@ -756,13 +1062,13 @@
   }
   const mini = $('mini'), mg = mini.getContext('2d');
   function drawMini() {
-    const S = mini.width, o = P.inCar ? C : P, rg = W.regions[inS() ? 1 : 0], ms = rg.scale;
+    const S = mini.width, o = P.inCar ? C : P, rg = W.regions[reg()], ms = rg.scale, half = rg.half || 800;
     const viewM = P.inCar ? 360 : 220; // metres across
     mg.imageSmoothingEnabled = false;
     mg.fillStyle = '#ddd6c6'; mg.fillRect(0, 0, S, S);
-    mg.drawImage(rg.map, (o.x - rg.cx - viewM / 2 + 800) * ms, (o.z - rg.cz - viewM / 2 + 800) * ms, viewM * ms, viewM * ms, 0, 0, S, S);
+    mg.drawImage(rg.map, (o.x - rg.cx - viewM / 2 + half) * ms, (o.z - rg.cz - viewM / 2 + half) * ms, viewM * ms, viewM * ms, 0, 0, S, S);
     let t = QUESTS[qi].target();
-    if (t && VZ.inShamshadin(t.x) !== inS()) t = inS() ? W.poi.busS : W.poi.busV;
+    if (t && VZ.region(t.x) !== reg()) t = stopFor(t);
     if (t) {
       let dx = ((t.x - o.x) / viewM) * S, dz = ((t.z - o.z) / viewM) * S;
       const lim = S / 2 - 8, m = Math.max(Math.abs(dx), Math.abs(dz));
@@ -770,6 +1076,8 @@
       mg.fillStyle = '#e8562f'; mg.strokeStyle = '#fff'; mg.lineWidth = 2;
       mg.beginPath(); mg.arc(S / 2 + dx, S / 2 + dz, 6, 0, 7); mg.fill(); mg.stroke();
     }
+    drawCars(mg, (x) => S / 2 + ((x - o.x) / viewM) * S, (z) => S / 2 + ((z - o.z) / viewM) * S, 6, S);
+    drawMarks(mg, (x) => S / 2 + ((x - o.x) / viewM) * S, (z) => S / 2 + ((z - o.z) / viewM) * S, 5, S);
     drawArrow(mg, S / 2, S / 2, P.inCar ? C.h : P.face, 8);
   }
 
@@ -777,7 +1085,7 @@
   const tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
   const CL = (h) => new THREE.Color(h);
   const SKY = {
-    winter: { top: CL('#6f8aa6'), hor: CL('#c3ccd4'), dens: 0.0026, cover: 0.62, lit: CL('#e8eaee'), dark: CL('#8a929e') },
+    winter: { top: CL('#6f8aa6'), hor: CL('#c3ccd4'), dens: 0.0021, cover: 0.62, lit: CL('#e8eaee'), dark: CL('#8a929e') },
     autumn: { top: CL('#4f86bf'), hor: CL('#cdd8e0'), dens: 0.0012, cover: 0.42, lit: CL('#ffffff'), dark: CL('#9aa4b0') },
     nTop: CL('#03050a'), nHor: CL('#121826'), dTop: CL('#3d4a6a'), dHor: CL('#f08a50'),
   };
@@ -791,6 +1099,9 @@
     // winter: bare branches read as grey-brown masses
     VZ.setLin(W.seasonal.crown.color, wn ? '#7a6e66' : '#ffffff'); W.seasonal.crown.transparent = wn; W.seasonal.crown.opacity = wn ? 0.55 : 1; W.seasonal.crown.depthWrite = !wn; W.seasonal.crown.needsUpdate = true;
     for (const k of ['dirt', 'dirtV']) if (W.seasonal[k]) VZ.setLin(W.seasonal[k].color, wn ? '#c4c0b8' : '#806a50');
+    const sd = W.seasonal.side; sd.map = wn ? null : W.seasonal.sideMap; VZ.setLin(sd.color, wn ? '#d3d7da' : '#ffffff'); sd.needsUpdate = true; // trodden snow on the pavements
+    VZ.lakeIce = wn;
+    for (const m of W.ice) { VZ.setLin(m.color, wn ? '#6f8fa3' : '#3a4c52'); m.roughness = wn ? 0.38 : 0.06; m.normalScale.setScalar(wn ? 0.12 : 0.35); }
     snow.visible = wn;
     wind = wn ? 0.8 : 0.3;
     envDirty = true;
@@ -870,7 +1181,7 @@
     // power schedule: two hours morning, two hours evening
     power = (tod >= 7 && tod < 9) || (tod >= 19 && tod < 21);
     if (lastPower !== null && power !== lastPower && started) {
-      toast(power ? 'The electricity is on' : 'Power cut', power ? 'Two hours. Everyone rushes to charge, cook and watch TV.' : `Back to candles and kerosene lamps. Next power at ${String(nextPower()).padStart(2, '0')}:00.`);
+      toast(power ? 'The electricity is on' : 'Power cut', power ? 'Two hours. Everyone rushes to charge, cook and watch TV.' : ['Back to candles and kerosene lamps. Next power at {0}:00.', String(nextPower()).padStart(2, '0')]);
       beep(power ? 880 : 220, 0.2, 'triangle', 0.12);
     }
     lastPower = power;
@@ -930,7 +1241,7 @@
 
   function setupTraffic() {
     W.paths.forEach((pd, pi) => {
-      const path = buildPath(offsetPath(pd.pts, 3));
+      const path = buildPath(pd.raw ? pd.pts : offsetPath(pd.pts, 3));
       for (let i = 0; i < pd.cars; i++) {
         const type = pd.bus && i === 0 ? 'bus' : pick(VZ.CAR_TYPES);
         const color = type === 'bus' ? '#d8b23a' : pick(VZ.CAR_COLORS);
@@ -951,7 +1262,8 @@
       walkers.push({ p, idle: true, ph: R(0, 6) });
     }
     // ԴՈՒՑ: a marching squad and sentries at the gate
-    const soldier = () => VZ.makePerson({ coat: '#4b5537', pants: '#4b5537', hat: 'ushanka', hatColor: '#3a4130', woman: false, belt: true, star: true, clean: true });
+    const SOLDIER = { coat: '#4b5537', pants: '#4b5537', hat: 'ushanka', hatColor: '#3a4130', woman: false, belt: true, star: true, clean: true };
+    const soldier = () => VZ.makePerson(SOLDIER);
     for (const sq of W.squads || []) {
       const men = [];
       for (let r = 0; r < sq.rows; r++) for (let c = 0; c < sq.cols; c++) { const p = soldier(); scene.add(p.g); men.push({ p, r, c }); }
@@ -982,6 +1294,9 @@
       dog.position.set(W.flock.x + 13, VZ.ground(W.flock.x + 13, W.flock.z + 6), W.flock.z + 6); dog.rotation.y = -PI / 2.5; scene.add(dog);
     }
     if (W.poi.vspring) idle({ coat: '#3a4a3a', hat: 'scarf' }, W.poi.vspring.x + 1.2, W.poi.vspring.z - 1.2, PI);
+    // people from extras.js: at the fires, the border post, the reservoir, in Berd
+    for (const d of W.idlers) { idle(d.soldier ? SOLDIER : d.child ? { child: true } : d.o || {}, d.x, d.z, d.ry); if (d.warm) walkers[walkers.length - 1].warm = true; }
+    setupFires();
     // market people
     const seller = VZ.makePerson({ coat: '#2e3a4a', hat: 'cap' });
     seller.g.position.set(212.5, 0, -33.2); seller.g.rotation.y = 0; scene.add(seller.g);
@@ -991,6 +1306,29 @@
       p.g.position.set(R(140, 220), 0, pick([-80.5, -62.5, -44.5]) + R(1.2, 2.4)); p.g.rotation.y = R(-PI, PI); scene.add(p.g);
       walkers.push({ p, idle: true, ph: R(0, 6) });
     }
+  }
+  /* fires in oil drums: a flame sprite each, smoke, and two real lights that follow the player to the nearest fires */
+  const fires = [], fireLights = [];
+  let fireT = 0;
+  function setupFires() {
+    for (const f of W.fires) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeU.map.value, color: new THREE.Color(5, 1.9, 0.45), transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      s.position.set(f.x, f.y + 0.1, f.z); scene.add(s); fires.push({ s, f, ph: R(0, 6) });
+      W.emitters.push({ x: f.x, y: f.y + 0.4, z: f.z, rate: 1.1, size: 1.1, life: 2.6, acc: 0 });
+    }
+    for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xff8a3a, 0, 13, 1.7); VZ.lin(l.color); scene.add(l); fireLights.push(l); }
+  }
+  function updateFires(dt) {
+    const o = P.inCar ? C : P, t = clock.elapsedTime;
+    fireT -= dt;
+    if (fireT <= 0) {
+      fireT = 0.5;
+      for (const f of fires) { f.d = Math.hypot(f.f.x - o.x, f.f.z - o.z); f.s.visible = f.d < 160; }
+      const near = fires.filter((f) => f.d < 60).sort((a, b) => a.d - b.d);
+      fireLights.forEach((l, i) => { l.userData.on = !!near[i]; if (near[i]) l.position.set(near[i].f.x, near[i].f.y + 0.5, near[i].f.z); });
+    }
+    for (const f of fires) if (f.s.visible) { const k = 0.75 + 0.25 * Math.sin(t * 11 + f.ph) * Math.sin(t * 7.3 + f.ph * 2); f.s.scale.set(0.75 * k, 1.15 * k, 1); f.s.position.y = f.f.y + 0.1 + 0.12 * k; }
+    for (const l of fireLights) l.intensity = l.userData.on ? (2.2 + nightF * 5) * (0.8 + 0.2 * Math.sin(t * 13 + l.position.x)) : 0;
   }
   function updateTraffic(dt) {
     if (!VZ.lodPeople) { VZ.lodPeople = true; for (const w of walkers) VZ.lod.push({ o: w.p.g, d: 200 }); for (const q of squads) for (const m of q.men) VZ.lod.push({ o: m.p.g, d: 220 }); }
@@ -1016,12 +1354,16 @@
       c.h = angLerp(c.h, p.h, dt * 6);
       c.m.position.set(p.x, Math.max(0, VZ.ground(p.x, p.z)), p.z);
       c.m.rotation.y = c.h; VZ.spinWheels(c.m, c.v * dt);
+      if (p.x < -12000) { const sx = Math.sin(c.h) * 1.3, sz = Math.cos(c.h) * 1.3; c.m.rotation.order = 'YXZ'; c.m.rotation.x = -Math.atan2(VZ.ground(p.x + sx, p.z + sz) - VZ.ground(p.x - sx, p.z - sz), 2.6); c.m.position.y += 0.12; } // hilly streets
     }
     for (const w of walkers) {
       const p = w.p;
       if (w.idle) {
         w.ph += dt;
-        p.aL.rotation.x = Math.sin(w.ph * 0.8) * 0.08; p.g.position.y = Math.sin(w.ph * 1.3) * 0.01;
+        if (w.y0 === undefined) w.y0 = p.g.position.y;
+        if (w.warm) { p.aL.rotation.x = p.aR.rotation.x = -1.05 + Math.sin(w.ph * 0.9) * 0.06; p.eL.rotation.x = p.eR.rotation.x = -0.45; }
+        else p.aL.rotation.x = Math.sin(w.ph * 0.8) * 0.08;
+        p.g.position.y = w.y0 + Math.sin(w.ph * 1.3) * 0.01;
         continue;
       }
       w.t += (w.dir * w.sp * dt) / w.len;
@@ -1070,7 +1412,7 @@
     if (keys.KeyS || keys.ArrowDown) iz -= 1;
     if (keys.KeyA || keys.ArrowLeft) ix -= 1;
     if (keys.KeyD || keys.ArrowRight) ix += 1;
-    if (joy.active) { ix += joy.x; iz += joy.y; }
+    if (joy.active) { ix += joy.x; if (!P.inCar) iz += joy.y; else if (!keys.KeyW && !keys.KeyS && Math.abs(joy.y) > 0.5) iz += joy.y; } // in the car the stick steers, and drives only when pushed well forward or back
     return [clamp(ix, -1, 1), clamp(iz, -1, 1)];
   }
   let waterWarned = 0;
@@ -1099,7 +1441,7 @@
     hero.g.position.set(P.x, P.y, P.z);
     hero.g.rotation.y = P.face;
   }
-  let shake = 0;
+  let shake = 0, fuelWarned = -99;
   function driveCar(dt) {
     let [ix, iz] = inputVec();
     const th = iz, st = -ix;
@@ -1107,8 +1449,13 @@
     else if (th < 0) C.v += (C.v > 0 ? 16 : 5) * th * dt;
     else C.v -= Math.sign(C.v) * Math.min(Math.abs(C.v), 2.5 * dt);
     if (keys.Space) C.v -= Math.sign(C.v) * Math.min(Math.abs(C.v), 22 * dt);
+    C.v -= Math.sin(C.pitch || 0) * 9 * dt; // gravity on a slope
     C.v = clamp(C.v, -7, 27);
-    fuel = Math.max(0, fuel - Math.abs(C.v) * dt * 0.00004);
+    fuel = Math.max(0, fuel - Math.abs(C.v) * dt * 0.00003);
+    if (fuel <= 0) {
+      C.v = clamp(C.v, -2, 3.5);
+      if (clock.elapsedTime - fuelWarned > 25) { fuelWarned = clock.elapsedTime; toast('Out of petrol', 'The Zhiguli crawls on fumes. The roadside sellers are on the western highway.', 5000); }
+    }
     const g0 = VZ.ground(C.x, C.z);
     if (g0 < -0.5) C.v = clamp(C.v, -2.5, 2.5);
     C.steer = lerp(C.steer, st * 0.55, Math.min(1, dt * 5));
@@ -1125,6 +1472,7 @@
       const rr = t.m.userData.len > 6 ? 4.2 : 2.6;
       if (d < rr && d > 0.01) { C.x = t.m.position.x + (dx / d) * rr; C.z = t.m.position.z + (dz / d) * rr; hit = true; }
     }
+    for (const f of fleet) if (f.C !== C) { const dx = C.x - f.C.x, dz = C.z - f.C.z, d = Math.hypot(dx, dz); if (d < 2.6 && d > 0.01) { C.x = f.C.x + (dx / d) * 2.6; C.z = f.C.z + (dz / d) * 2.6; hit = true; } }
     if (hit) {
       if (Math.abs(C.v) > 6) { shake = Math.min(1, Math.abs(C.v) / 20); beep(90, 0.25, 'sawtooth', 0.2); beep(60, 0.3, 'square', 0.15); }
       C.v *= -0.25;
@@ -1132,7 +1480,8 @@
     const gf = VZ.ground(C.x + sx * 1.3, C.z + sz * 1.3), gb = VZ.ground(C.x - sx * 1.3, C.z - sz * 1.3);
     const gy = Math.max(gf, gb, VZ.ground(C.x, C.z));
     car.position.set(C.x, gy, C.z);
-    car.rotation.set(-Math.atan2(gf - gb, 2.6), C.h, Math.sin(clock.elapsedTime * 30) * 0.004 * Math.min(1, Math.abs(C.v)));
+    C.pitch = Math.atan2(gf - gb, 2.6);
+    car.rotation.set(-C.pitch, C.h, Math.sin(clock.elapsedTime * 30) * 0.004 * Math.min(1, Math.abs(C.v)));
     VZ.spinWheels(car, C.v * dt, C.steer);
     if (AU.engG) {
       AU.engG.gain.value = AU.on ? 0.06 + Math.min(0.08, Math.abs(C.v) * 0.004) : 0;
@@ -1181,29 +1530,38 @@
   let hudT = 0, poiSeen = {};
   function hudTick(dt) {
     hudT += dt;
+    if (isTouch) { if (toastT <= 0 && questT > 0) questT -= dt; touchTick(); }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
     if (hudT < 0.15) return;
     hudT = 0;
     $('clock').textContent = fmt(tod);
-    $('date').textContent = `${inS() ? 'Shamshadin' : 'Vanadzor'} · ${season === 'winter' ? 'January' : 'October'} 1993 · day ${dayN}`;
+    $('date').textContent = VZ.t([season === 'winter' ? '{0} · January 1993 · day {1}' : '{0} · October 1993 · day {1}', REGION[reg()], dayN]);
     $('power').className = power ? 'on' : '';
-    $('power').querySelector('span').textContent = power ? 'Electricity on' : `No electricity · next ${String(nextPower()).padStart(2, '0')}:00`;
+    $('power').querySelector('span').textContent = VZ.t(power ? 'Electricity on' : ['No electricity · next {0}:00', String(nextPower()).padStart(2, '0')]);
     const o = P.inCar ? C : P;
     const q = QUESTS[qi], t = q.target();
     let hint = '';
     if (busy) hint = '';
     else if (questNear()) hint = questNear().hint;
-    else if (busStopNear()) hint = inS() ? 'E — bus to Vanadzor' : 'E — bus to Shamshadin';
+    else if (petrolNear()) hint = 'E — fill the tank';
+    else if (carFirst()) hint = carFirst() === fleet[0] ? 'E — drive the Zhiguli' : 'E — get in the car';
+    else if (!P.inCar && busStopNear()) hint = ['E — bus to Vanadzor', 'E — bus to Shamshadin', 'E — bus to Noyemberyan'][busStopNear().to];
     else if (P.inCar) hint = 'E — get out · R — radio · [ ] — change song · H — horn';
-    else if (Math.hypot(C.x - P.x, C.z - P.z) < 4.5) hint = 'E — drive the Zhiguli';
-    $('hint').textContent = hint;
+    else if (carNear()) hint = carNear() === fleet[0] ? 'E — drive the Zhiguli' : 'E — get in the car';
+    $('fuel').querySelector('b').style.width = `${Math.round(fuel * 100)}%`;
+    $('fuel').classList.toggle('low', fuel < 0.12);
+    $('timer').textContent = qTimer > 0 ? `${Math.floor(qTimer / 60)}:${String(Math.floor(qTimer % 60)).padStart(2, '0')}` : '';
+    $('timer').classList.toggle('on', qTimer > 0); $('timer').classList.toggle('late', qTimer > 0 && qTimer < 20);
+    if (isTouch && hint.startsWith('E — get out')) hint = ''; // the buttons say it
+    $('hint').textContent = isTouch ? VZ.t(hint).replace(/^E — /, '') : VZ.t(hint);
     $('hint').classList.toggle('on', !!hint);
-    $('dist').textContent = !t ? '' : VZ.inShamshadin(t.x) !== inS() ? 'by bus' : `${Math.round(Math.hypot(t.x - o.x, t.z - o.z))} m`;
+    const md = marks.filter((m) => VZ.region(m.x) === reg()).map((m) => Math.hypot(m.x - o.x, m.z - o.z)).sort((a, b) => a - b)[0];
+    $('dist').textContent = (!t ? '' : VZ.region(t.x) !== reg() ? VZ.t('by bus') : VZ.t(['{0} m', Math.round(Math.hypot(t.x - o.x, t.z - o.z))])) + (md !== undefined ? (t ? ' · ' : '') + VZ.t(['mark {0} m', Math.round(md)]) : '');
     for (const p of W.pois) {
       const d = Math.hypot(p.x - o.x, p.z - o.z);
       if (d < (p.r || 28) && (!poiSeen[p.name] || clock.elapsedTime - poiSeen[p.name] > 90)) {
         poiSeen[p.name] = clock.elapsedTime;
-        if (toastT <= 0.5) { $('place').querySelector('b').textContent = p.name; $('place').querySelector('span').textContent = p.sub; $('place').classList.add('on'); placeT = 5; }
+        if (toastT <= 0.5) { $('place').querySelector('b').textContent = VZ.t(p.name); $('place').querySelector('span').textContent = VZ.t(p.sub); $('place').classList.add('on'); placeT = 5; }
       }
     }
     if ($('bigmap').classList.contains('on')) drawBigMap();
@@ -1243,7 +1601,7 @@
     else if (fps > 42 && resScale < aqCeil) { resScale = Math.min(aqCeil, resScale * 1.06); resize(); aqWait = 1.5; }
     else if (fps < 24 && ++aqLow > 3 && !qualityPinned) {
       const i = QORDER.indexOf(quality); aqLow = 0;
-      if (i < 2) { setQuality(QORDER[i + 1], false); aqCeil = 1; aqWait = 2; toast('Graphics: ' + QUAL[quality].name, `Lowered automatically (${Math.round(fps)} fps). Press P to choose.`); }
+      if (i < 2) { setQuality(QORDER[i + 1], false); aqCeil = 1; aqWait = 2; toast(['Graphics: {0}', QUAL[quality].name], [isTouch ? 'Lowered automatically ({0} fps). Choose it in the menu.' : 'Lowered automatically ({0} fps). Press P to choose.', Math.round(fps)]); }
     }
   }
 
@@ -1253,7 +1611,9 @@
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, clock.getDelta());
     const active = started && !paused;
+    if (paused) { draw(); return; } // the whole world stands still while paused
     if (active) {
+      if (qTimer > 0 && !busy) { qTimer -= dt; if (qTimer <= 0) { qTimer = 0; QUESTS[qi].fail(); } }
       tod += (dt / 60) * (fast ? 20 : 1);
       if (busy) {
         busy.t += dt;
@@ -1273,16 +1633,19 @@
     updateCousin(dt);
     updateStrays(dt);
     updateLampLights(dt);
+    updateFires(dt);
     updateTrain(dt);
     updateEnv(dt);
     updateSmoke(dt);
     updateSnow(dt);
     // marker
     let t = started ? QUESTS[qi].target() : null;
-    if (t && VZ.inShamshadin(t.x) !== inS()) t = inS() ? W.poi.busS : W.poi.busV;
+    if (t && VZ.region(t.x) !== reg()) t = stopFor(t);
     marker.visible = !!t;
+    updateMarks();
     if (t) { marker.position.set(t.x, VZ.ground(t.x, t.z), t.z); marker.userData.ring.scale.setScalar(1 + Math.sin(clock.elapsedTime * 3) * 0.12); }
     for (const l of logs) if (!l.got) { l.m.rotation.y += dt; l.m.position.y = 0.2 + Math.sin(clock.elapsedTime * 2 + l.p.x) * 0.12; }
+    for (const pk of picks) if (!pk.got) { pk.m.rotation.y += dt * 1.2; pk.m.position.y = VZ.ground(pk.p.x, pk.p.z) + 1.25 + Math.sin(clock.elapsedTime * 2 + pk.p.x) * 0.1; }
     for (const tp of tapes) if (!tp.got) { tp.m.rotation.y += dt * 1.5; tp.m.position.y = VZ.ground(tp.p.x, tp.p.z) + 1 + Math.sin(clock.elapsedTime * 2.2 + tp.i) * 0.15; }
     if (W.wheel && power) { W.wheel.g.rotation.z += dt * 0.06; for (const c of W.wheel.cabs) c.rotation.z = -W.wheel.g.rotation.z; }
     for (const fl of W.flags) {
@@ -1292,15 +1655,18 @@
     }
     updateCamera(dt);
     if (started) { drawMini(); hudTick(dt); if (placeT > 0) { placeT -= dt; if (placeT <= 0) $('place').classList.remove('on'); } }
+    draw();
+    autoQuality(dt);
+  }
+  function draw() {
     renderer.shadowMap.autoUpdate = false; if (shadowTick++ % 2 === 0) renderer.shadowMap.needsUpdate = true; // sun shadows every other frame
     VZ.FX.render(scene, camera, { exposure, bloom: 0.55, threshold: 1.1, rays: sunRay.k, sun: sunScreen, rayCol: sunRay.col, time: clock.elapsedTime, retro: !!QUAL[quality].retro });
-    autoQuality(dt);
   }
 
   /* ---------- car radio panel ---------- */
   VZ.Radio.onChange((s) => {
-    $('rTitle').textContent = s.title;
-    $('rSub').textContent = s.sub;
+    $('rTitle').textContent = Array.isArray(s.sub) ? s.title : VZ.t(s.title); // the player's own file names stay as they are
+    $('rSub').textContent = VZ.t(s.sub);
     $('rPlay').classList.toggle('lit', s.on);
     $('rClear').hidden = !s.count;
   });
@@ -1311,16 +1677,30 @@
   rbtn('rClear', () => { VZ.Radio.clearSongs(); toast('Cassettes removed', ''); });
   $('rFile').addEventListener('change', async (e) => {
     const n = await VZ.Radio.addFiles(e.target.files);
-    toast(n ? `${n} song${n > 1 ? 's' : ''} added` : 'No audio files found', n ? 'Playing on the Zhiguli tape deck' : 'Choose MP3 or other audio files');
+    toast(n ? (n > 1 ? ['{0} songs added', n] : '1 song added') : 'No audio files found', n ? 'Playing on the Zhiguli tape deck' : 'Choose MP3 or other audio files');
     e.target.value = ''; e.target.blur();
   });
 
-  VZ.debug = { P, get W() { return W; }, finishWait() { if (busy) busy.t = busy.secs; }, get cousin() { return !!cousin; }, setQuality, get quality() { return quality; }, get resScale() { return resScale; }, get C() { return C; }, get tod() { return tod; }, set tod(v) { tod = v; }, setQuest, get qi() { return qi; }, inv, look(y, p) { yaw = y; pitch = p; } };
+  VZ.debug = { P, fleet, get W() { return W; }, finishWait() { if (busy) busy.t = busy.secs; }, get cousin() { return !!cousin; }, setQuality, get quality() { return quality; }, get resScale() { return resScale; }, get C() { return C; }, get tod() { return tod; }, set tod(v) { tod = v; }, setQuest, get qi() { return qi; }, inv, look(y, p) { yaw = y; pitch = p; }, get fuel() { return fuel; }, set fuel(v) { fuel = v; }, get timer() { return qTimer; }, set timer(v) { qTimer = v; }, QUESTS, act: () => action(), pause: (v) => togglePause(v), get walkers() { return walkers; }, get marks() { return marks; }, MV, season(s) { season = s; applySeason(); } };
+
+  /* ---------- language: repaint what is not refreshed on every tick ---------- */
+  let startKey = 'Building the city…';
+  const paintStart = () => { $('start').textContent = VZ.t(startKey); };
+  paintStart();
+  VZ.onLang(() => {
+    paintStart(); paintOpts();
+    if (!W) return;
+    renderQuest(); VZ.Radio.refresh();
+    $('place').classList.remove('on'); placeT = 0;
+    if (busy) $('bar').querySelector('span').textContent = VZ.t(busy.label);
+    if ($('bigmap').classList.contains('on')) { drawBigMap(); $('mapcap').textContent = mapCap(); }
+    if (started) { hudTick(0); toast('Language: English', isTouch ? '' : 'Press G to change', 2200); }
+  });
 
   /* ---------- boot ---------- */
   function boot() {
     W = VZ.buildWorld(scene);
-    W.seasonal.roofMap = W.seasonal.roof.map;
+    W.seasonal.roofMap = W.seasonal.roof.map; W.seasonal.sideMap = W.seasonal.side.map; W.seasonal.noyMap = W.seasonal.noyWalk.map;
     buildGrid();
     scene.add(hero.g);
     car = VZ.makeCar('vaz2106', '#c9b98a', true, { steer: true, driver: true }); car.userData.driver.g.visible = false;
@@ -1331,7 +1711,7 @@
     const st = new THREE.Object3D(); st.position.set(0, -0.5, 12); car.add(st); spot.target = st;
     C = { x: W.carSpawn.x, z: W.carSpawn.z, h: W.carSpawn.h, v: 0, steer: 0 };
     car.position.set(C.x, 0, C.z); car.rotation.y = C.h;
-    setupTraffic();
+    setupTraffic(); setupFleet();
     const had = load();
     W.tapes.forEach((p, i) => {
       if (tapesGot.includes(i)) return;
@@ -1340,21 +1720,25 @@
     if (qi >= QUESTS.length) qi = QUESTS.length - 1;
     applySeason();
     renderQuest();
-    if (QUESTS[qi].k === 'wood') spawnLogs();
-    if (QUESTS[qi].k === 'evening') spawnCousin();
-    if (QUESTS[qi].k === 'sheep') spawnStrays();
+    { const keep = { ...inv }; enterQuest(); if (QUESTS[qi].k === 'wood') Object.assign(inv, keep); renderQuest(); }
     VZ.FX.polish(scene);
-    if (startInS) { P.x = W.poi.busS.x + 4; P.z = W.poi.busS.z; }
+    for (const s of W.stops) { // a green ring and beam where each bus leaves
+      const y = VZ.ground(s.p.x, s.p.z), g = (o) => new THREE.MeshBasicMaterial({ color: 0x5fe08a, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.6, 40).rotateX(-PI / 2), g(0.75)), beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 26, 10, 1, true), g(0.35));
+      ring.position.set(s.p.x, y + 0.25, s.p.z); beam.position.set(s.p.x, y + 13, s.p.z); scene.add(ring, beam);
+    }
+    if (startR) { const s = stopIn(startR); P.x = s.x + (startR === 1 ? 4 : 0); P.z = s.z + (startR === 1 ? 0 : 2); }
     hero.g.position.set(P.x, VZ.ground(P.x, P.z), P.z);
     hero.g.rotation.y = 0;
     $('start').disabled = false;
-    $('start').textContent = had && qi > 0 ? 'Continue' : 'Start';
+    startKey = had && qi > 0 ? 'Continue' : 'Start'; paintStart();
     clock.start();
     frame();
   }
   $('start').addEventListener('click', () => {
     if ($('start').disabled) return;
-    started = true;
+    started = true; questT = 12;
+    if (isTouch) VZ.screen.full();
     $('title').classList.add('off');
     $('hud').classList.add('on');
     if (isTouch) $('touch').classList.add('on');
@@ -1367,6 +1751,6 @@
   });
   setTimeout(() => {
     try { boot(); }
-    catch (e) { console.error(e); $('start').textContent = 'Could not start: ' + e.message; }
+    catch (e) { console.error(e); startKey = ['Could not start: {0}', e.message]; paintStart(); }
   }, 30);
 })();

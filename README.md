@@ -1,2 +1,48 @@
-"# 3d-city" 
-# 3d-city
+# Vanadzor '93
+
+A 3D open-world game in the browser (three.js, no build step): Vanadzor, formerly Kirovakan, in the winter of 1993.
+Open `index.html` through any static web server.
+
+## What is in it
+
+- **The city**: panel blocks, Hayk Square with its empty pedestal, the Palace of Culture, hotel Gugark, the market, the Holy Mother of God church,
+  the Russian church beside the station, the hospital, the chemical factory, the military town, the park with its pond and Ferris wheel,
+  the domiks (huts left from the 1988 earthquake) and an unfinished block with its crane.
+- **Paravakar**: a hill village with stone-walled yards, a school, a church, vineyards, a reservoir and dam, a border post and the old woman's stone.
+- **Shamshadin** (by bus): Berd, the Tavush fortress, Varagavan and the monastery of Nor Varagavank.
+- **Noyemberyan** (by bus from the second stop): the town 1:1 from the map, with all its streets, 600 building outlines and real ground heights.
+- **36 tasks** in six chapters, 8 cassettes to find, a day and night cycle, power on two hours twice a day, winter and autumn.
+
+## Languages
+
+Armenian (default) and English. Switch on the title or pause screen, or with **G**; the choice is remembered.
+All Armenian text is in `js/i18n.js`, next to the English it translates.
+
+## Where the place names come from
+
+Street names, landmarks and what stands next to what were taken from OpenStreetMap (© OpenStreetMap contributors, ODbL):
+Tigran Mets Avenue, Khorenatsi, Aghayan, Shirakatsi and Tumanyan streets, the Russian church and the bus stop by the railway station,
+the Dimats and Bazum districts; for Paravakar, the reservoir and dam, the cemetery, the neighbouring village of Varagavan and the nearby border.
+The layout itself is compressed and stylised: it is not a survey, and the game's Paravakar sits much closer to the city than the real one.
+
+## Noyemberyan data
+
+`js/noy-data.js` holds building outlines, roads and woods from OpenStreetMap (© OpenStreetMap contributors, ODbL) and ground heights from the Copernicus DEM (via Open-Meteo).
+Positions and sizes are true to scale. It is today's map: some buildings may be newer than 1993. Wall colours, most storey counts, fences and garden trees are invented.
+
+## Phones and tablets
+
+The game is always horizontal: on Android it goes full screen and locks to landscape, on iPhone the page turns itself while the phone is upright.
+The left thumb walks (push past the edge of the stick to run), the right thumb looks, two fingers zoom. In the car there are Gas, Brake, Horn and Radio buttons.
+Cars to borrow stand in every town: look for the yellow car signs on the map. "Go by bus" on the map takes you to another town from anywhere, with the car if you sit in it.
+Tap the round map or the task to open it. Graphics, season, sound, view and time are in the menu. "Add to Home Screen" (`manifest.json`) opens it without browser bars.
+
+## Files
+
+- `js/screen.js` landscape layout and touch coordinates
+
+- `js/noyemberyan.js` builds Noyemberyan from that data
+
+- `js/util.js` terrain, noise, procedural textures
+- `js/world.js` the base world; `js/extras.js` landmarks and 1993 details added on top of it
+- `js/game.js` player, car, tasks, HUD; `js/fx.js` rendering; `js/models.js`, `js/nature.js`, `js/buildings.js`, `js/playground.js` models

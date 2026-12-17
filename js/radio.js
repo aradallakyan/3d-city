@@ -256,9 +256,10 @@
   Radio.state = () => {
     const isTune = idx < TUNES.length;
     const name = isTune ? TUNES[idx].title : (songs[idx - TUNES.length] || {}).name || '';
-    return { on, inCar, title: on ? name : 'Radio off', sub: on ? (isTune ? STATION : `Your cassettes · ${idx - TUNES.length + 1} of ${songs.length}`) : 'Press R or the power button', count: songs.length };
+    return { on, inCar, title: on ? name : 'Radio off', sub: on ? (isTune ? STATION : ['Your cassettes · {0} of {1}', idx - TUNES.length + 1, songs.length]) : VZ.screen.touch ? 'Press On/Off' : 'Press R or the power button', count: songs.length };
   };
   Radio.onChange = (f) => { listeners.push(f); f(Radio.state()); };
+  Radio.refresh = emit;
   Radio.setCar = (v) => { inCar = v; if (v && on) play(); else { stopTune(); if (audio) audio.pause(); emit(); } };
   Radio.toggle = () => { on = !on; if (on) fuzz(); play(); };
   Radio.turnOn = () => { if (!on) Radio.toggle(); };

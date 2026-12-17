@@ -55,7 +55,7 @@
   // the Pambak range (south) rising to ~900 m above the valley, with ridged crests.
   /* Paravakar: a hill village north-east of the city, with its mountain behind it */
   VZ.PV = {
-    village: { x: 560, z: -600 }, peak: { x: 900, z: -990 },
+    village: { x: 560, z: -600 }, peak: { x: 900, z: -990 }, lake: { x: 735, z: -455, y: 58, r: 55 },
     roads: [
       { w: 5, b: 34, pts: [[360, -300, 0.05], [400, -332, 1], [448, -392, 8], [488, -460, 22], [518, -520, 40], [544, -570, 56], [560, -600, 62], [640, -640, 64], [690, -650, 66]] },
     ],
@@ -95,6 +95,9 @@
       h = VZ.lerp(h, 62 + 8 * (fbm(x / 70 + 2, z / 70, 2) - 0.5) + (z - PV.village.z) * -0.025, 1 - ss(190, 330, vd));
       const rn = roadNear(x, z, PV.roads);
       if (rn.d < rn.b) h = VZ.lerp(h, rn.y, 1 - ss(rn.w, rn.b, rn.d));
+      // the reservoir: a basin with an earth embankment on the downhill side
+      const LK = PV.lake, ld = Math.hypot(x - LK.x, z - LK.z);
+      if (ld < 110) { const bank = Math.max(h, LK.y + 1.3 - Math.max(0, ld - 60) * 0.42); h = VZ.lerp(bank, LK.y - 3.2, 1 - ss(38, 60, ld)); }
     }
     // river channel
     const d = Math.abs(z - VZ.riverZ(x));
@@ -162,14 +165,19 @@
     if (d < 11) h -= 2.4 * (1 - ss(7, 11, d));
     return h;
   };
-  VZ.height = (x, z) => (x > 12000 ? VZ.heightS(x - VZ.SX, z) : heightV(x, z));
+  VZ.NX = -20000; // Noyemberyan, see noyemberyan.js
+  VZ.height = (x, z) => (x > 12000 ? VZ.heightS(x - VZ.SX, z) : x < -12000 ? VZ.heightN(x - VZ.NX, z) : heightV(x, z));
+  VZ.region = (x) => (x > 12000 ? 1 : x < -12000 ? 2 : 0); // 0 Vanadzor, 1 Shamshadin, 2 Noyemberyan
   VZ.inShamshadin = (x) => x > 12000;
 
   // bridges: filled in by world.js — [{x0,x1,z0,z1}]
   VZ.bridges = [];
   VZ.ground = (x, z) => {
     for (const b of VZ.bridges) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return b.y ?? 0.1;
-    return Math.max(VZ.height(x, z), -1.05);
+    const h = VZ.height(x, z), LK = VZ.PV.lake;
+    // the reservoir: ice in winter, chest-deep water otherwise
+    if (h < LK.y && Math.abs(x - LK.x) < 70 && Math.hypot(x - LK.x, z - LK.z) < 62) return VZ.lakeIce ? LK.y + 0.03 : Math.max(h, LK.y - 1);
+    return Math.max(h, -1.05);
   };
 
   /* ---------- canvas textures ---------- */

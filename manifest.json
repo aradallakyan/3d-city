@@ -1,0 +1,9 @@
+{
+  "name": "Vanadzor '93",
+  "short_name": "Vanadzor '93",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d0c0b",
+  "theme_color": "#0d0c0b"
+}

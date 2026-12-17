@@ -63,11 +63,12 @@
   /* ---------------- the city ---------------- */
   VZ.buildWorld = function (scene) {
     const W = (VZ.world = {
-      colliders: [], solids: [], emitters: [], winMats: [], pois: [], poi: {},
+      colliders: [], solids: [], emitters: [], winMats: [], pois: [], poi: {}, fires: [], idlers: [], streets: [], ice: [],
       paths: [], walks: [], logs: [], tapes: [], parked: [], liners: [], playSites: [],
       map: { bldg: [], roads: [], areas: [] }, seasonal: {},
     });
 
+    const X = {}; // helpers shared with extras.js
     function add(m, x, y, z, cast = true, recv = true) {
       m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = recv; scene.add(m); return m;
     }
@@ -284,13 +285,15 @@
       }
     }
 
+    const ctx = () => ({ W, scene, add, put, inst, collider, mapB, sign, tree, conifer, apartment, garages, lam, col, box, texBox, T, tuffMat, roofMat, pavMat, metalMat, concrete, glassMat, chromeMat, flagAt: (...a) => flagAt(...a), road: (...a) => road(...a), IL, X, vgroup, sideMat: W.seasonal.side, FM, buildTerrain });
+
     /* ---------- terrain ---------- */
     // non-uniform grid: ~6 m cells near the centre, ~40 m on the distant ranges
     const terrains = [];
     T.ground.repeat.set(1, 1);
-    function buildTerrain(cx, cz, half, SEG, dirtZone) {
+    function buildTerrain(cx, cz, half, SEG, dirtZone, warpFn) {
       const WA = 3 * SEG, WB = half - WA;
-      const warp = (u) => u * (WA + WB * u * u);
+      const warp = warpFn || ((u) => u * (WA + WB * u * u));
       const tg = new THREE.PlaneGeometry(2, 2, SEG, SEG);
       tg.rotateX(-PI / 2);
       const tp = tg.attributes.position, tuv = tg.attributes.uv;
@@ -386,7 +389,7 @@
 
     /* ---------- roads ---------- */
     const asphMat = lam({ map: T.asphalt, roughness: 1, roughnessMap: VZ.wetTex(128, 256), bump: 0.7 });
-    const sideMat = lam({ map: T.sidewalk });
+    const sideMat = lam({ map: T.sidewalk }); W.seasonal.side = sideMat;
     let ri = 0;
     function road(x1, z1, x2, z2, w) {
       const len = Math.hypot(x2 - x1, z2 - z1);
@@ -505,7 +508,9 @@
       W.poi.palace = { x: 0, z: pz + 22 };
       // the empty pedestal
       add(new THREE.Mesh(box(9, 0.6, 9), col('#7e766c')), 0, 0.3, -40);
-      add(new THREE.Mesh(texBox(4, 4.5, 4, 2), lam({ map: T.tuff, color: '#8a7a70' })), 0, 2.8, -40);
+      add(new THREE.Mesh(texBox(4, 4.5, 4, 2), lam({ map: T.paving, color: '#b9b2a8', bump: 0.6 })), 0, 2.8, -40);
+      add(new THREE.Mesh(box(4.5, 0.3, 4.5), col('#8e877c')), 0, 5.2, -40);
+      for (const [bx, bz] of [[-0.6, -0.5], [0.7, 0.4]]) add(new THREE.Mesh(box(0.12, 0.5, 0.12), col('#5a3a2a')), bx, 5.55, -40 + bz, false); // sawn-off bronze stumps
       collider(0, -40, 4.5, 4.5);
       W.poi.pedestal = { x: 0, z: -40 };
       for (const s of [-1, 1]) {
@@ -521,7 +526,8 @@
       W.poi.cityhall = { x: -72, z: -48 };
       // Hotel
       apartment(88, -48, 20, 42, 9, 'panel', { noPipes: true });
-      sign('ՀՅՈՒՐԱՆՈՑ', '#2a2a2a', '#e8d27a', 16, 2.6, 77.9, 29.5, -48, -PI / 2);
+      sign(['ԳՈՒԳԱՐՔ', 'ՀՅՈՒՐԱՆՈՑ'], '#2a2a2a', '#e8d27a', 16, 3.4, 77.9, 29.9, -48, -PI / 2, 512, 160);
+      W.poi.hotel = { x: 74, z: -48 };
     }
 
     /* ---------- church: Holy Mother of God ---------- */
@@ -891,13 +897,14 @@
     /* ---------- points of interest ---------- */
     W.pois = [
       { k: 'palace', name: 'Palace of Culture', sub: 'Concerts are cancelled. There is no heating.' },
-      { k: 'pedestal', name: 'Empty pedestal', sub: 'The Soviet statue came down after independence.' },
+      { k: 'pedestal', name: 'Hayk Square', sub: 'Kirov Square until yesterday. His statue is gone; only the pedestal is left.' },
+      { k: 'hotel', name: 'Hotel Gugark', sub: 'Half the rooms are taken by refugee families.' },
       { k: 'cityhall', name: 'City hall', sub: 'Kirovakan was renamed Vanadzor in 1992.' },
       { k: 'church', name: 'Holy Mother of God Church', sub: 'Surb Astvatsatsin, built in 1831.' },
       { k: 'bakery', name: 'Bakery', sub: 'Bread by ration coupon. The line starts at 6 a.m.' },
       { k: 'market', name: 'Market', sub: 'Kiosks, imported chocolate bars, Turkish jeans.' },
-      { k: 'station', name: 'Railway station', sub: 'Trains to Yerevan and Tbilisi — when they run.' },
-      { k: 'plant', name: 'Chemical combine', sub: 'Mostly idle since the blockade.' },
+      { k: 'station', name: 'Railway station', sub: 'Trains to Yerevan and Tbilisi, when they run. Everyone still says “Kirovakan”.' },
+      { k: 'plant', name: 'Chemical factory', sub: 'Kirovakan’s giant, with its own thermal power station. Mostly idle since the blockade.' },
       { k: 'park', name: 'City park', sub: 'The Ferris wheel turns only when the power is on.' },
       { k: 'home', name: 'Building 12', sub: 'Home. Fifth floor, no lift.' },
       { k: 'pharmacy', name: 'Pharmacy', sub: 'Most shelves are empty. Aspirin from humanitarian aid.' },
@@ -987,9 +994,9 @@
       drape(footpath, 2.2, dirtMat, true, 0.3);
 
       /* instanced village parts */
-      inst('vPicket', box(1, 1, 1), col('#6a5038'));
+      inst('vPicket', box(1, 1, 1), lam({ map: T.sidewalk, color: '#cdc6ba', bump: 1.8 })); // dry-stone yard walls
       inst('vGate', box(1, 1, 1), lam({ color: '#ffffff', roughness: 0.5, metalness: 0.4 }));
-      inst('vHay', new THREE.ConeGeometry(1, 1, 9).translate(0, 0.5, 0), col('#b89a52'));
+      inst('vHay', new THREE.LatheGeometry([[0.92, 0], [1, 0.18], [0.95, 0.42], [0.74, 0.68], [0.4, 0.9], [0, 1]].map(([r, y]) => new THREE.Vector2(r, y)), 12), lam({ color: '#b89a52', roughness: 1 }));
       inst('vWood', box(1, 1, 1), col('#6a4a2e'));
       inst('vShed', box(1, 1, 1), col('#7a6a58'));
       inst('vShedRoof', box(1, 1, 1), col('#5a5a58'));
@@ -1007,7 +1014,7 @@
 
       /* a village house with its yard: veranda, gate, garden, vine, shed, woodpile, haystack */
       function house(x, z, o = {}) {
-        if (!o.force && (near(x, z, 8) || slopeAt(x, z) > 6 || !free(x, z, 11))) return null;
+        if (!o.force && (near(x, z, 8) || slopeAt(x, z) > 6 || !free(x, z, 11) || Math.hypot(x - PV.lake.x, z - PV.lake.z) < 84)) return null;
         const w = o.w || R(7.5, 10.5), d = o.d || R(7, 9), two = o.two ?? VZ.rng() < 0.45, h = two ? 6.2 : 3.4, y = minH(x, z, w, d) - 0.1;
         reserve(x, z, 12);
         put('houseBody', x, y - 0.6 + (h + 0.6) / 2, z, 0, w, h + 0.6, d, o.wall || pick(STONE));
@@ -1027,9 +1034,9 @@
         const fw = w + R(10, 16), fd = d + R(10, 16), fz = z + R(1.5, 3), gc = o.gate || pick(GATE);
         for (let k = -fw / 2; k <= fw / 2; k += 1.7) for (const s of [-1, 1]) {
           if (s > 0 && Math.abs(k) < 2) continue;
-          const px = x + k, pz = fz + s * fd / 2; put('vPicket', px, H(px, pz) + 0.5, pz, 0, 1.3, 1.0, 0.07);
+          const px = x + k, pz = fz + s * fd / 2; put('vPicket', px, H(px, pz) + 0.3, pz, 0, 1.76, 1.3, 0.4);
         }
-        for (let k = -fd / 2; k <= fd / 2; k += 1.7) for (const s of [-1, 1]) { const px = x + s * fw / 2, pz = fz + k; put('vPicket', px, H(px, pz) + 0.5, pz, 0, 0.07, 1.0, 1.3); }
+        for (let k = -fd / 2; k <= fd / 2; k += 1.7) for (const s of [-1, 1]) { const px = x + s * fw / 2, pz = fz + k; put('vPicket', px, H(px, pz) + 0.3, pz, 0, 0.4, 1.3, 1.76); }
         const gy = H(x, fz + fd / 2);
         put('vGate', x - 0.95, gy + 0.9, fz + fd / 2, 0, 1.8, 1.8, 0.08, gc); put('vGate', x + 0.95, gy + 0.9, fz + fd / 2, 0, 1.8, 1.8, 0.08, gc);
         put('post', x - 1.95, gy, fz + fd / 2, 0, 1.6, 2.1, 1.6); put('post', x + 1.95, gy, fz + fd / 2, 0, 1.6, 2.1, 1.6);
@@ -1147,7 +1154,7 @@
       {
         const ox = 455, oz = -700;
         for (let i = 0; i < 26; i++) { const kx = ox + R(-14, 14), kz = oz + R(-10, 10), ky = H(kx, kz); put('vKhach', kx, ky + 0.8, kz, R(-0.2, 0.2), 0.8, 1.6, 0.25); }
-        for (let k = -16; k <= 16; k += 1.7) for (const s of [-1, 1]) { put('vPicket', ox + k, H(ox + k, oz + s * 12) + 0.5, oz + s * 12, 0, 1.3, 1, 0.07); put('vPicket', ox + s * 16, H(ox + s * 16, oz + k * 0.75) + 0.5, oz + k * 0.75, 0, 0.07, 1, 1.3); }
+        for (let k = -16; k <= 16; k += 1.7) for (const s of [-1, 1]) { put('vPicket', ox + k, H(ox + k, oz + s * 12) + 0.3, oz + s * 12, 0, 1.76, 1.3, 0.4); put('vPicket', ox + s * 16, H(ox + s * 16, oz + k * 0.75) + 0.3, oz + k * 0.75, 0, 0.4, 1.3, 1.35); }
         for (let i = 0; i < 6; i++) conifer(ox + R(-14, 14), oz + R(-10, 10), R(0.9, 1.2), H(ox, oz));
         reserve(ox, oz, 20);
         W.poi.vcemetery = { x: ox + 18, z: oz };
@@ -1208,8 +1215,9 @@
         put('bench', px - 3, y + 0.22, pz + 2, 0.4);
         collider(px, pz, 0.5, 0.5);
       }
+      X.pv = { H, minH, slopeAt, near, free, reserve, house, drape, dirtMat, asphV, ah, footpath };
       W.pois.push(
-        { name: 'Paravakar', sub: 'A hill village above the city: stone houses, gardens, a church, a school and the kolkhoz farm.', ...W.poi.paravakar, r: 70 },
+        { name: 'Paravakar', sub: 'Պառավաքար, “the old woman’s stone”: stone houses, vineyards, a church, a school and the kolkhoz farm. About 1,500 people.', ...W.poi.paravakar, r: 70 },
         { name: 'Village church', sub: 'A small single-nave stone church with khachkars in the yard.', ...W.poi.vchurch, r: 14 },
         { name: 'Paravakar school', sub: 'Lessons in coats and hats: there is no heating.', ...W.poi.vschool, r: 14 },
         { name: 'War memorial', sub: 'For the villagers who did not return from the war of 1941–45.', ...W.poi.vmemorial, r: 10 },
@@ -1416,8 +1424,10 @@
         { name: 'Bus station', sub: 'Buses to Ijevan, Dilijan and Vanadzor, when there is fuel.', ...W.poi.busS, r: 14 },
         { name: 'Tavush fortress', sub: 'Ruins of a 10th-century fortress above Berd.', ...W.poi.fort, r: 30 },
         { name: 'Tavush river', sub: 'It runs south through Berd.', x: X(S.riverX(300)), z: 300, r: 22 },
-        { name: 'Bus stop', sub: 'Buses to Ijevan and Berd.', ...W.poi.busV, r: 10 },
+        { name: 'Bus to Berd', bus: true, sub: 'Buses to Ijevan and Berd.', ...W.poi.busV, r: 10 },
       );
+
+      VZ.buildExtras(ctx(), 'sh', { SX, S, hS, minH, slopeAt, house, SM, nearRoad, trail, dirtMat, PX: X });
 
       /* map of the region (800 px over 1600 m, centred on the area of interest) */
       {
@@ -1444,6 +1454,8 @@
       }
     }
 
+    VZ.buildExtras(ctx(), 'city', {});
+
     /* ---------- contact shadows at building bases (cheap ambient occlusion) ---------- */
     {
       const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-PI / 2); g.rotateY(PI); g.translate(0, 0, 0.5);
@@ -1460,6 +1472,8 @@
     }
 
     VZ.placeLife(W, scene, IL, collider);
+    VZ.buildNoy(ctx());
+    W.stops = [{ p: W.poi.busV, to: 1 }, { p: W.poi.busVN, to: 2 }, { p: W.poi.busS, to: 0 }, { p: W.poi.busN, to: 0 }]; // where the buses go
     flush();
     for (const m of IL.ao.meshes || []) { m.renderOrder = 2; m.receiveShadow = false; }
     VZ.trees.build(scene);
@@ -1499,6 +1513,8 @@
       g.strokeStyle = '#7d9fb0'; g.lineWidth = 26 * sc; g.beginPath();
       for (let x = -800; x <= 1000; x += 8) { const fn = x === -800 ? 'moveTo' : 'lineTo'; g[fn](PX(x), PZ(riverZ(x))); }
       g.stroke();
+      g.fillStyle = '#7d9fb0'; g.beginPath(); g.arc(PX(VZ.PV.lake.x), PZ(VZ.PV.lake.z), 57 * sc, 0, 7); g.fill();
+      if (W.poi.pond) { g.beginPath(); g.ellipse(PX(W.poi.pond.x), PZ(W.poi.pond.z - 13.5), 24 * sc, 10.5 * sc, 0, 0, 7); g.fill(); }
       g.strokeStyle = '#555'; g.setLineDash([4, 3]); g.lineWidth = 2; g.beginPath(); g.moveTo(0, PZ(205)); g.lineTo(S, PZ(205)); g.stroke(); g.setLineDash([]);
       for (const pass of [0, 1]) for (const [x1, z1, x2, z2, w] of W.map.roads) {
         g.strokeStyle = pass ? '#ffffff' : '#9a9286'; g.lineWidth = (w + (pass ? 0 : 4)) * sc;
