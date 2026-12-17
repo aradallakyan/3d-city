@@ -126,6 +126,14 @@ button.ghost { background: transparent; border: 1px solid var(--line); }
 #mapbtn { display: flex; gap: 8px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
 #mapbtn button { font: 700 14px "PT Sans", "Noto Sans Armenian", sans-serif; padding: 7px 13px; min-width: 38px; border-radius: 4px; border: 1px solid #776c64; background: #2a2420; color: #f0e6d4; cursor: pointer; }
 #mapbtn button:hover { background: #3d342e; }
+#mapbtn2 { display: flex; gap: 8px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
+#mapbtn2 button, #notesbox button { font: 700 13px "PT Sans", "Noto Sans Armenian", sans-serif; padding: 6px 12px; border-radius: 4px; border: 1px solid #a2584e; background: #3a2420; color: #f0e6d4; cursor: pointer; }
+#mapbtn2 button.on { background: #b3362a; border-color: #ff9a8c; color: #fff; }
+#notesbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 760px); background: #221d1a; border: 1px solid #776c64; border-radius: 6px; padding: 12px; z-index: 5; }
+#notesbox[hidden] { display: none; }
+#notesout { width: 100%; height: min(46vh, 300px); box-sizing: border-box; background: #14110f; color: #f0e6d4; border: 1px solid #554c46; font: 12px/1.5 Consolas, monospace; padding: 8px; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
+#notesmsg { margin: 6px 0; color: #ffcf6b; font: 13px "PT Sans", "Noto Sans Armenian", sans-serif; min-height: 1em; }
+#notesbox div { display: flex; gap: 8px; justify-content: flex-end; }
 
 /* language switch, and Armenian type: the display font has no Armenian letters */
 .lang { display: inline-flex; gap: 4px; margin-bottom: 16px; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: rgba(0, 0, 0, 0.3); }
@@ -237,10 +245,12 @@ html.touch #opts, html.touch #pause .row { grid-column: 1 / -1; margin-top: 12px
 html.touch #pause .row { flex-direction: row; } html.touch #resume { flex: 1; min-height: 50px; font-size: 18px; }
 
 html.touch #bigmap { z-index: 5; } html.touch #bigmap.on { grid-template-columns: minmax(0, 126px) auto minmax(0, 170px); column-gap: 12px; justify-content: center; align-content: center; padding: 0 var(--sr) 0 var(--sl); }
-html.touch #maptabs { grid-column: 1; grid-row: 1 / span 2; align-self: center; flex-direction: column; margin: 0; } html.touch #maptabs button { min-height: 52px; padding: 0 6px; font-size: 13px; }
-html.touch #mapbtn, html.touch #bigmap p { grid-column: 3; }
+html.touch #maptabs { grid-column: 1; grid-row: 1 / span 3; align-self: center; flex-direction: column; margin: 0; } html.touch #maptabs button { min-height: 52px; padding: 0 6px; font-size: 13px; }
+html.touch #mapbtn, html.touch #mapbtn2, html.touch #bigmap p { grid-column: 3; }
+html.touch #mapbtn2 { margin: 0; display: grid; grid-template-columns: 1fr; gap: 4px; } html.touch #mapbtn2 button { min-height: 34px; font-size: 12px; padding: 2px 6px; }
+html.touch #mapcap { display: none; } html.touch #mapbtn { gap: 4px; grid-row: 1; } html.touch #mapbtn2 { grid-row: 2; align-self: start; } html.touch #mapbtn button { min-height: 40px !important; }
 html.small #bigmap.on { grid-template-columns: 108px auto 112px; column-gap: 8px; } html.small #bigmap p { font-size: 12px; line-height: 1.25; } html.small #mapbtn button { min-height: 44px; font-size: 12px; padding: 2px 6px; }
-html.touch #bigc { grid-column: 2; grid-row: 1 / span 2; width: calc(var(--h) - 20px); height: calc(var(--h) - 20px); border-width: 2px; }
+html.touch #bigc { grid-column: 2; grid-row: 1 / span 3; width: calc(var(--h) - 20px); height: calc(var(--h) - 20px); border-width: 2px; }
 html.touch #mapbtn { margin: 0; display: grid; grid-template-columns: 1fr 1fr; align-self: end; } html.touch #mapbtn button { min-height: 48px; } html.touch #mapbtn #mzGo, html.touch #mapbtn button:nth-child(n+4) { grid-column: 1 / -1; }
 html.touch #mapbtn #mzClose { background: var(--tuff); } html.touch #bigmap p { margin: 10px 0 0; font-size: 13px; align-self: start; }
 html.small #bigc { width: calc(var(--h) - 62px); height: calc(var(--h) - 62px); } html.small #bigmap p { grid-column: 1 / -1; grid-row: 3; margin: 6px 12px 0; }
@@ -251,3 +261,6 @@ html.small #bigc { width: calc(var(--h) - 62px); height: calc(var(--h) - 62px); 
 #wheel svg { display: block; width: 100%; height: 100%; transition: transform 0.22s ease-out; }
 #wheel.held { opacity: 1; } #wheel.held svg { transition: none; }
 .hometip { display: none; } html.nofull .hometip { display: block; }
+#touch.car #tHand { --s: 60px; --r: 206px; --b: 22px; }
+html.touch #hud.car #hint { max-width: calc(100% - 2 * (var(--sr) + 275px * var(--k))); }
+html.small #mapbtn button { min-height: 34px !important; } html.small #mapbtn2 button { min-height: 28px; font-size: 11px; line-height: 1.1; }

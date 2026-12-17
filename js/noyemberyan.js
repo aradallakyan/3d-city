@@ -103,6 +103,7 @@
     F.pink = mk({ base: '#c17d5d', blocks: 'rgba(80,35,20,0.35)', arch: true, balc: 0, frame: '#ead9c4', stains: 4 }); F.ochre = mk({ base: '#d2b07a', balc: 0, frame: '#efe6d2' });
     const FRAME = { khr: '#e6e2d8', panel: '#e2dfd6', brick: '#ddd6c6', stone: '#e6dcc4', white: '#8fa9b8', pink: '#e2cdb4', ochre: '#efe6d2' };
     const plinth = lam({ map: T.sidewalk, color: '#9b958a', bump: 1.4 }), shedM = [c.metalMat, lam({ map: T.sidewalk, color: '#b9b0a0', bump: 1.4 }), lam({ map: T.house, color: '#b8a080' })];
+    VZ.xt.town = { F, FRAME, plinth, shedM }; // shared with paravakar.js
     const bins = new Map();
     const bin = (mat, x, z) => { const id = mat.uuid + Math.floor(x / 200) + '_' + Math.floor(z / 200); let b = bins.get(id); if (!b) bins.set(id, (b = { mat, p: [], n: [], u: [], i: [] })); return b; };
     const quad = (b, A, Bp, y0a, y0b, y1, nx, nz, u0, u1, v0, v1) => { // A is the left corner seen from outside
@@ -350,7 +351,7 @@
       D.poly.wood.forEach((f) => poly(f, 'rgba(96,124,72,0.42)')); D.poly.park.forEach((f) => poly(f, '#a9c48a')); D.poly.cemetery.forEach((f) => poly(f, '#b4bfa0')); D.poly.industrial.forEach((f) => poly(f, '#cbbfb0')); poly(D.poly.pitch[0], '#9cc27e');
       for (const pass of [0, 1]) for (const r of roads.slice().sort((a, b) => b.k - a.k)) { g.strokeStyle = pass ? (r.k === 0 ? '#ffe2a0' : '#ffffff') : '#9a9286'; g.lineWidth = Math.max(1.5, (r.w + (pass ? 0 : 2.6)) * sc); g.lineJoin = g.lineCap = 'round'; g.beginPath(); r.pts.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](P(x), P(z))); g.stroke(); }
       for (const b of list) poly(b.p, b.o.key || b.kind.startsWith('p') || b.kind === 'church' ? '#c08a6a' : '#a99c88');
-      W.regions.push({ cx: NX, cz: 0, half, name: 'Noyemberyan', map: cn, scale: sc });
+      W.regions[2] = { cx: NX, cz: 0, half, name: 'Noyemberyan', map: cn, scale: sc };
     }
   };
 })();

@@ -13,8 +13,7 @@
 
   VZ.buildExtras = function (c, part, o) {
     if (!c.IL.fbar) c.inst('fbar', one((a) => { a(new THREE.CylinderGeometry(0.3, 0.27, 0.85, 12, 1, true), '#3b2a22', 0, 0.425, 0); a(new THREE.CylinderGeometry(0.31, 0.31, 0.04, 12, 1, true), '#5a4030', 0, 0.84, 0); a(new THREE.CylinderGeometry(0.26, 0.26, 0.02, 10), '#1a1210', 0, 0.55, 0); }), VZ.modelMat.trim);
-    if (part === 'sh') shamshadin(c, o);
-    else { city(c); paravakar(c); }
+    city(c);
   };
 
   /* remove trees, outskirts houses and their colliders from a rectangle */
@@ -247,115 +246,6 @@
     W.pois.push(
       { name: 'Dimats', sub: '“The other side”: private houses climbing the slope east of the centre.', x: 412, z: -200, r: 30 },
       { name: 'Bazum', sub: 'The northern edge of town, under the Bazum range.', x: 250, z: -420, r: 40 },
-    );
-  }
-
-  /* ======================= Paravakar ======================= */
-  function paravakar(c) {
-    const W = c.W, P = c.X.pv, H = P.H, LK = VZ.PV.lake;
-    const spot = (cands, r) => cands.find(([x, z]) => P.free(x, z, r) && !P.near(x, z, 3) && P.slopeAt(x, z) < 5) || cands[0];
-
-    /* the reservoir below the village, its dam and sluice tower */
-    {
-      const ice = c.lam({ color: '#6f8fa3', roughness: 0.38, normalMap: W.seasonal.water.normalMap }); ice.normalScale.set(0.12, 0.12); W.ice.push(ice);
-      const g = new THREE.CircleGeometry(LK.r + 3, 48); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 12, uv.getY(i) * 12);
-      const m = new THREE.Mesh(g.rotateX(-PI / 2), ice); m.receiveShadow = true; m.position.set(LK.x, LK.y, LK.z); m.renderOrder = 1; c.scene.add(m); // kept out of the merged batches: it changes with the season
-      let a = 0, low = 1e9; for (let k = 0; k < 48; k++) { const t = (k / 48) * PI * 2, h = VZ.height(LK.x + Math.cos(t) * 105, LK.z + Math.sin(t) * 105); if (h < low) { low = h; a = t; } }
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const crest = new THREE.Mesh(c.texBox(54, 1.3, 3.4, 3), c.concrete); crest.rotation.y = -a - PI / 2; c.add(crest, LK.x + ca * 60.5, LK.y + 1.5, LK.z + sa * 60.5);
-      c.add(new THREE.Mesh(c.texBox(2.8, 7, 2.8, 2), c.concrete), LK.x + ca * 49, LK.y + 1.5, LK.z + sa * 49); c.collider(LK.x + ca * 49, LK.z + sa * 49, 1.4, 1.4);
-      c.add(new THREE.Mesh(B(3.2, 0.2, 3.2), c.roofMat), LK.x + ca * 49, LK.y + 5.1, LK.z + sa * 49);
-      const walk = new THREE.Mesh(B(10, 0.16, 1), c.col('#5c6468')); walk.rotation.y = -a; c.add(walk, LK.x + ca * 55, LK.y + 2.3, LK.z + sa * 55);
-      const bx = LK.x - ca * 57, bz = LK.z - sa * 57, boat = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6, 0, PI * 2, 0, PI / 2), c.col('#4a6a7a')); boat.scale.set(0.75, 0.5, 2.1); boat.rotation.y = a + 0.5; c.add(boat, bx, VZ.height(bx, bz) + 0.05, bz); // a boat turned over for the winter
-      W.idlers.push({ x: LK.x - sa * 59, z: LK.z + ca * 59, ry: Math.atan2(sa, -ca), o: { coat: '#4a4036', hat: 'ushanka' } });
-      W.poi.lake = { x: LK.x - 0.77 * 63, z: LK.z - 0.64 * 63 };
-      W.pois.push({ name: 'Paravakar reservoir', sub: 'Water for the vineyards and tobacco fields below the dam. In January the boys fish through the ice.', ...W.poi.lake, r: 26 });
-    }
-
-    /* vineyards on the terrace: bare vines on wires, the pride of Shamshadin */
-    {
-      c.inst('vine', one((a) => {
-        a(B(0.08, 1.5, 0.08), '#6b5c4a', 0, 0.75, -1.55); a(B(0.014, 0.014, 3.2), '#4a4a4a', 0, 1.25, 0); a(B(0.014, 0.014, 3.2), '#4a4a4a', 0, 0.8, 0);
-        for (const z of [-0.6, 0.9]) { a(new THREE.CylinderGeometry(0.03, 0.05, 0.85, 5), '#3b2e26', 0, 0.42, z, 0.1); a(B(0.03, 0.03, 1.3), '#3b2e26', 0, 0.84, z, 0.12); a(B(0.025, 0.025, 0.9), '#3b2e26', 0.02, 1.2, z + 0.2, -0.2); }
-      }), VZ.modelMat.trim, true, { cell: 90, maxD: 210 });
-      c.inst('vineLeaf', B(0.45, 0.55, 3.1), W.seasonal.crown, false, { cell: 90, maxD: 210 });
-      let n = 0, sx = 0, sz = 0;
-      for (let x = 590; x <= 702; x += 2.6) for (let z = -528; z <= -476; z += 3.2) {
-        if (P.near(x, z, 3.5) || !P.free(x, z, 2) || P.slopeAt(x, z) > 4.5 || Math.hypot(x - LK.x, z - LK.z) < 74) continue;
-        const y = H(x, z); c.put('vine', x, y, z); c.put('vineLeaf', x, y + 1.05, z, 0, 1, 1, 1, '#667a34'); n++; sx += x; sz += z;
-      }
-      if (n) { W.poi.vineyard = { x: sx / n, z: sz / n }; W.pois.push({ name: 'Vineyards', sub: 'Grapes for wine and for every cellar in the village. Pruned and tied down for the winter.', ...W.poi.vineyard, r: 22 }); }
-    }
-
-    /* the border post: the frontier is a few kilometres east of the village */
-    {
-      const [x, z] = spot([[735, -664], [748, -652], [728, -678], [752, -674], [720, -692]], 9), y = H(x, z);
-      P.reserve(x, z, 12);
-      for (let k = 0; k < 3; k++) for (let i = 0; i < 17; i++) {
-        const t = ((i + (k % 2) * 0.5) / 17) * PI * 2; if (Math.abs(t - PI) < 0.42) continue; // the way in faces the village
-        const bx = x + Math.cos(t) * 4.3, bz = z + Math.sin(t) * 4.3; c.put('sandbag', bx, H(bx, bz) + 0.17 + k * 0.33, bz, -t + PI / 2, 1.55, 0.34, 0.62, k % 2 ? '#ffffff' : '#e6dcc8');
-      }
-      for (let i = 0; i < 12; i++) { const t = (i / 12) * PI * 2; if (Math.abs(t - PI) < 0.5) continue; c.collider(x + Math.cos(t) * 4.3, z + Math.sin(t) * 4.3, 0.6, 0.6); }
-      for (const [px, pz] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) c.put('vPole', x + px, y, z + pz, 0, 1, 6.6, 1);
-      c.add(new THREE.Mesh(B(3.1, 0.16, 3.1), c.col('#6a4a2e')), x, y + 4.5, z); c.add(new THREE.Mesh(B(3.6, 0.14, 3.6), c.col('#55603e')), x, y + 6.65, z);
-      for (const s of [-1, 1]) { c.add(new THREE.Mesh(B(3.1, 0.9, 0.08), c.col('#6a4a2e')), x, y + 5.05, z + s * 1.5); c.add(new THREE.Mesh(B(0.08, 0.9, 3.1), c.col('#6a4a2e')), x + s * 1.5, y + 5.05, z); }
-      const dx = x - 9, dz = z + 4, dy = H(dx, dz);
-      c.add(new THREE.Mesh(B(5.2, 1.5, 4), c.col('#6a5f4c')), dx, dy + 0.6, dz); c.collider(dx, dz, 2.6, 2);
-      for (let i = 0; i < 9; i++) c.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 4.6, 6).rotateX(PI / 2), c.col('#5e4632')), dx - 2.4 + i * 0.6, dy + 1.5, dz);
-      c.add(new THREE.Mesh(B(1, 1.2, 0.1), c.col('#1c1a18')), dx, dy + 0.75, dz + 2.01, false);
-      c.put('post', x - 5.5, H(x - 5.5, z - 4), z - 4, 0, 1.4, 8.5, 1.4); c.flagAt(x - 5.5, H(x - 5.5, z - 4) + 7.5, z - 4);
-      const uaz = VZ.makeCar('uaz', '#55603e', false, { snow: true }); uaz.position.set(x - 10, H(x - 10, z - 5), z - 5); uaz.rotation.y = 0.5; c.scene.add(uaz); VZ.lod.push({ o: uaz, d: 260 }); c.collider(x - 10, z - 5, 1.6, 1.9);
-      W.idlers.push({ x: x - 6.2, z: z + 0.6, ry: -PI / 2, soldier: true }, { x: x + 0.4, z: z + 0.3, ry: PI / 2, soldier: true });
-      W.fires.push({ x: x - 7.5, y: H(x - 7.5, z - 1.5) + 0.95, z: z - 1.5 }); c.put('fbar', x - 7.5, H(x - 7.5, z - 1.5), z - 1.5);
-      W.poi.post = { x: x - 6.5, z: z + 2 };
-      W.pois.push({ name: 'Border post', sub: 'Sandbags, a dugout and a watchtower. The frontier runs a few kilometres to the east; the villages of Shamshadin have been under fire since 1991.', ...W.poi.post, r: 16 });
-    }
-
-    /* the old woman's stone that gave the village its name */
-    {
-      const [x, z] = spot([[428, -652], [432, -626], [418, -640], [446, -660]], 6), y = H(x, z), rock = c.lam({ map: c.T.sidewalk, color: '#a39d94', bump: 2 });
-      P.reserve(x, z, 8);
-      for (const [r, ox, oy, oz, sy] of [[1.7, 0, 0.9, 0, 1], [1.35, 0.25, 2.6, 0.1, 1.25], [1.0, 0.45, 4.3, 0.15, 1.1], [0.7, 0.75, 5.5, 0.2, 0.95], [1.1, -1.9, 0.5, 0.8, 0.8], [0.8, 1.6, 0.4, -1.2, 0.7]]) {
-        const g = new THREE.DodecahedronGeometry(r, 1); g.computeVertexNormals(); const m = new THREE.Mesh(g, rock); m.scale.y = sy; m.rotation.set(ox * 2, oy, oz * 3); c.add(m, x + ox, y + oy, z + oz);
-      }
-      c.collider(x, z, 1.5, 1.5);
-      W.poi.stone = { x: x + 3, z: z + 3 };
-      W.pois.push({ name: 'The old woman’s stone', sub: '“Parav” is an old woman, “kar” a stone: the village takes its name from a rock like this one.', ...W.poi.stone, r: 10 });
-    }
-
-    /* persimmons still hang on the bare trees in aunt Anahit's garden */
-    {
-      const ah = P.ah, z0 = ah.fz - ah.fd / 2 + 1.6, z1 = ah.z - ah.d / 2 - 1.4;
-      W.persimmons = [-6.5, -4, -1.5, 1.5, 4, 6.5].map((dx, i) => ({ x: ah.x + dx, z: z0 + (z1 - z0) * ((i * 0.37) % 1) }));
-    }
-  }
-
-  /* ======================= Shamshadin: Varagavan and the monastery of Nor Varagavank ======================= */
-  function shamshadin(c, o) {
-    const W = c.W, X = (x) => o.SX + x, S = o.S, hS = o.hS;
-    // the monastery stands on the flattest free spot of the terrace, south-west of the village (as on the map)
-    const flat = (x, z) => Math.max(o.slopeAt(x, z), o.slopeAt(x - 13, z - 2), o.slopeAt(x + 8, z + 8), o.slopeAt(x - 8, z - 10)) + (o.nearRoad(x, z, 16) ? 50 : 0);
-    const [mx, mz] = [[188, -166], [200, -156], [176, -180], [214, -150], [168, -150], [150, -170], [230, -175], [205, -140]].sort((a, b) => flat(...a) - flat(...b))[0];
-    let n = 0;
-    for (let i = 0; i < 160 && n < 15; i++) { const x = S.village.x + rr(-150, 120), z = S.village.z + rr(-120, 120); if (Math.hypot(x - mx, z - mz) < 36) continue; if (o.house(x, z)) n++; }
-    const sy = hS(226, -226);
-    c.sign(['ՎԱՐԱԳԱՎԱՆ', 'Varagavan'], '#e8e0d0', '#1d3a7a', 3.4, 1.2, X(226), sy + 2.4, -226, -PI / 4, 512, 160); c.put('post', X(226.5), sy, -225.5, 0, 1.3, 1.9, 1.3);
-    // the monastery: main church, a chapel, broken walls, khachkars
-    const my = o.minH(mx, mz, 10, 18) - 0.2, stone = c.lam({ map: c.T.tuff, color: '#c9b08e', bump: 1.4 });
-    church(c, X(mx), my, mz, { w: 9, L: 14, h: 7.5, mat: stone, roof: '#7a6a5c', dome: 'cone', drum: 4.2 });
-    const cy = o.minH(mx - 13, mz - 2, 6, 8) - 0.2; church(c, X(mx - 13), cy, mz - 2, { w: 5, L: 7.5, h: 4.4, mat: stone, roof: '#7a6a5c', dome: 'cone', drum: 2 });
-    for (const [wx, wz, ww, wd, wh] of [[mx + 10, mz + 4, 1.2, 16, 2.6], [mx - 2, mz - 14, 18, 1.2, 1.8], [mx - 22, mz + 2, 1.2, 12, 2.2], [mx - 12, mz + 13, 10, 1.2, 1.4]]) { c.add(new THREE.Mesh(c.texBox(ww, wh + 1.5, wd, 2), stone), X(wx), hS(wx, wz) + wh / 2 - 0.75, wz); c.collider(X(wx), wz, ww / 2, wd / 2); }
-    for (let i = 0; i < 7; i++) { const kx = mx - 9 + i * 2.6, kz = mz + 10.5 + (i % 2), ky = hS(kx, kz); c.put('vKhach', X(kx), ky + 1, kz, rr(-0.15, 0.15), 1, 2, 0.3); }
-    for (let i = 0; i < 9; i++) { const a = rr(0, 6.28), r = rr(24, 34), x = mx + Math.cos(a) * r, z = mz + Math.sin(a) * r; if (!o.nearRoad(x, z, 5)) c.tree(X(x), z, rr(1.5, 2.2), hS(x, z)); }
-    o.SM.bldg.push([mx, mz, 9, 14, '#c08a6a'], [mx - 13, mz - 2, 5, 7.5, '#c08a6a']);
-    W.poi.monastery = { x: X(mx), z: mz + 11 };
-    W.poi.varagavan = { x: X(S.village.x), z: S.village.z };
-    W.poi.hrach = { x: X(122), z: 541.5 };
-    W.idlers.push({ x: X(124.6), z: 539.4, ry: 0, o: { coat: '#4a4036', hat: 'cap', woman: false } }, { x: X(mx + 3), z: mz + 10, ry: 0.4, o: { coat: '#1c1a1c', pants: '#1c1a1c', hat: 'none', woman: false } });
-    W.fires.push({ x: X(96), y: hS(96, 566) + 0.95, z: 566 }); c.put('fbar', X(96), hS(96, 566), 566); c.collider(X(96), 566, 0.32, 0.32);
-    W.pois.push(
-      { name: 'Varagavan', sub: 'A village on the terrace above the Tavush valley. Paravakar is its neighbour to the north-east.', ...W.poi.varagavan, r: 60 },
-      { name: 'Nor Varagavank', sub: '“New Varagavank”: a monastery of the 12th–13th centuries in the oak woods above the village.', ...W.poi.monastery, r: 22 },
     );
   }
 })();

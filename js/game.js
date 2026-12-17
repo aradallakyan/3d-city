@@ -182,7 +182,7 @@
       const a = dir > 0 ? tx - 124.5 : tx - 8.5, b = dir > 0 ? tx + 8.5 : tx + 124.5;
       if (o.x > a - r && o.x < b + r) { o.z = o.z < 205 ? 205 - 1.8 - r : 205 + 1.8 + r; hit = true; }
     }
-    if (o.x > 12000) { o.x = clamp(o.x, VZ.SX - 2600, VZ.SX + 2600); o.z = clamp(o.z, -2600, 2600); }
+    if (o.x > 12000) { o.x = clamp(o.x, VZ.SX - VZ.PAR.bx, VZ.SX + VZ.PAR.bx); o.z = clamp(o.z, -VZ.PAR.bz, VZ.PAR.bz); }
     else if (o.x < -12000) { o.x = clamp(o.x, VZ.NX - 1200, VZ.NX + 1200); o.z = clamp(o.z, -1200, 1200); }
     else { o.x = clamp(o.x, -1250, 1250); o.z = clamp(o.z, -1250, 1250); }
     return hit;
@@ -354,10 +354,12 @@
         if (power) fin();
         else { const hh = hoursUntil(tod < 19 && tod >= 9 ? 19 : 7); startWait('Waiting for the electricity by candlelight…', 4, hh, fin); }
       } },
-    { k: 'flour', ch: 3, title: 'Flour for aunt Anahit', desc: 'Aunt Anahit in Paravakar, the village on the hills above the city, has run out of flour. Buy a sack from the flour trader at the market (by the blue barrels). Press E.',
+    { k: 'flour', ch: 3, title: 'Flour for aunt Anahit', desc: 'Aunt Anahit in Paravakar, a border village in Tavush, has run out of flour. Buy a sack from the flour trader at the market (by the blue barrels). Press E.',
       target: () => W.poi.kerosene, r: 5, hint: 'E — buy a sack of flour',
       act: () => startWait('Weighing the flour…', 2.5, 0.4, () => { inv.flour = 1; pickupSnd(); toast('A sack of flour', 'Iranian flour, 25 kg. Heavy. The Zhiguli would help.'); advance(); }) },
-    { k: 'aunt', ch: 3, title: 'Paravakar', desc: 'Take the road from the north-east corner of the city up into the hills to Paravakar. Aunt Anahit’s house is next to the school, with a blue gate and a walnut tree. Press E at the gate.',
+    { k: 'pbus', ch: 3, title: 'The bus to Paravakar', desc: 'Paravakar is a border village in Tavush, a long way to the east. Take the sack of flour there by bus: it leaves from the stop on the station square (press E there). Or open the map, choose Paravakar and press “Go by bus”.',
+      target: () => W.poi.busV, tick: () => { if (reg() === 1 && !busy) advance(); } },
+    { k: 'aunt', ch: 3, title: 'Paravakar', desc: 'Aunt Anahit’s house is near the school (ԴՊՐՈՑ), with a blue gate and a big walnut tree. Press E at the gate.',
       target: () => W.poi.aunt, r: 5, car: true, hint: 'E — knock on aunt Anahit’s gate',
       act: () => { inv.flour = 0; pickupSnd(); toast('Aunt Anahit', '“Flour! Now I can bake lavash. While the tonir heats up, pick the last persimmons in the garden for your grandmother.”', 7000); advance(); } },
     { k: 'persimmon', ch: 3, title: 'Winter persimmons', desc: 'The persimmons stay on the bare trees until the frost makes them sweet. Pick 6 in the garden behind aunt Anahit’s house.',
@@ -367,10 +369,12 @@
     { k: 'post', ch: 3, title: 'Lavash for the post', desc: 'The village boys keep watch at the border post on the east edge of Paravakar: sandbags, a watchtower and a flag. Bring them aunt Anahit’s lavash (press E).',
       target: () => W.poi.post, r: 6, hint: 'E — hand over the lavash',
       act: () => { inv.lavash = 0; pickupSnd(); toast('The sentry', '“Lavash! Tell Anahit we kiss her hands. Quiet today: only the dogs barking across the valley.”', 6500); advance(); } },
-    { k: 'stone', ch: 3, title: 'The old woman’s stone', desc: 'Paravakar means “the old woman’s stone”. The rock stands at the west end of the village, past the cemetery lane. Go and see it.', target: () => W.poi.stone, arrive: 6,
+    { k: 'stone', ch: 3, title: 'The old woman’s stone', desc: 'Paravakar means “the old woman’s stone”. The rock stands on the west side of the village. Go and see it.', target: () => W.poi.stone, arrive: 6,
       done: () => { pickupSnd(); toast('Պառավաքար', 'Seen from the lane, the rock does look like a bent old woman in a shawl.', 6000); advance(); } },
-    { k: 'summit', ch: 3, title: 'The mountain above Paravakar', desc: 'Follow the footpath from the east end of the village up the mountain to the cross on the summit.', target: () => W.poi.summit, arrive: 6,
-      done: () => { doneSnd(); toast('On the summit', 'Paravakar below, the whole city and the Pambak valley beyond. On a clear day, the mountains of Lori.', 7000); advance(); } },
+    { k: 'summit', ch: 3, title: 'The mountain above Paravakar', desc: 'Climb the hill above the village to the wooden cross on the top. The marker shows the way; it is a long walk up.', target: () => W.poi.summit, arrive: 6,
+      done: () => { doneSnd(); toast('On the summit', 'Paravakar lies below, and beyond it the hills of the border. Somewhere down there the dogs are barking.', 7000); advance(); } },
+    { k: 'pback', ch: 3, title: 'Home from Paravakar', desc: 'Aunt Anahit has wrapped the persimmons for grandmother. Take the bus back to Vanadzor from the village bus stop (press E at the shelter).',
+      target: () => W.poi.busV, tick: () => { if (reg() === 0 && !busy) { doneSnd(); toast('Home again', 'The persimmons go on the windowsill to ripen, and everyone asks about the village.', 7000); advance(); } } },
     { k: 'aid', ch: 4, title: 'Humanitarian aid', desc: 'Back in the city. Aid boxes are being handed out by list at the Palace of Culture on Hayk Square: one per family. Join the queue at the steps (press E).',
       target: () => W.poi.palace, r: 8, hint: 'E — queue for the aid box',
       act: () => startWait('They are reading the list, building by building…', 4, 1.4, () => { inv.aid = 1; inv.persimmon = 0; pickupSnd(); toast('One aid box', 'Powdered milk, rice, vegetable oil and a packet of candles.'); advance(); }) },
@@ -382,47 +386,35 @@
       act: () => { toast('Mrs Varduhi', '“I can walk, child, I can walk… just slowly.” She cannot. Get her to the hospital.', 5000); advance(); } },
     { k: 'hospital', ch: 4, title: 'To the hospital!', desc: 'Drive Mrs Varduhi to the city hospital (ՀԻՎԱՆԴԱՆՈՑ) on Shirakatsi street, north of the centre, before the clock runs out. The Zhiguli is parked outside.',
       target: () => W.poi.hospital, r: 26, car: true, hint: 'E — help her inside', limit: 95,
-      act: () => { removeCousin(); inv.parcel = 1; doneSnd(); toast('In good hands', 'The doctor nods: “You came in time.” At home, mother has packed a parcel for uncle Hrach in Berd.', 7000); advance(); },
+      act: () => { removeCousin(); doneSnd(); toast('In good hands', 'The doctor nods: “You came in time.”', 7000); advance(); },
       fail: () => { removeCousin(); beep(160, 0.5, 'sawtooth', 0.12); toast('Too slow', 'A neighbour’s Moskvich took her in the end. Go back to building 12 and try again.', 6000); setQuest(QUESTS.findIndex((x) => x.k === 'neighbour')); } },
-    { k: 'bus', ch: 5, title: 'The bus to Berd', desc: 'Carry mother’s parcel to uncle Hrach in Berd, in the Shamshadin district of Tavush. The bus leaves from the stop on the station square (press E there).',
-      target: () => W.poi.busV, tick: () => { if (inS() && !busy) advance(); } },
-    { k: 'parcel', ch: 5, title: 'Uncle Hrach', desc: 'Uncle Hrach is a dispatcher at the Berd bus station. Find him at the door of the station building (ԱՎՏՈԿԱՅԱՆ) and press E.',
-      target: () => W.poi.hrach, r: 5, hint: 'E — give uncle Hrach the parcel',
-      act: () => { inv.parcel = 0; inv.honey = 1; pickupSnd(); toast('Uncle Hrach', '“Coffee! Soap! Your mother is a saint. Take this honey, and do not leave Berd without seeing the fortress.”', 7000); advance(); } },
-    { k: 'fort', ch: 5, title: 'The Tavush fortress', desc: 'West of the town a road crosses the river; from its end a footpath zigzags up the hill to the ruins of the Tavush fortress. Climb to the walls.', target: () => W.poi.fort, arrive: 14,
-      done: () => { doneSnd(); toast('Tavush fortress', 'A thousand years of wind in these walls. Berd, “the fortress”, lies below in the valley.', 7000); advance(); } },
-    { k: 'monastery', ch: 5, title: 'Nor Varagavank', desc: 'Follow the road north from Berd up the valley towards Varagavan. On the terrace just below the village stands the monastery of Nor Varagavank. Light a candle for the family at the church door (press E).',
-      target: () => W.poi.monastery, r: 6, car: true, hint: 'E — light a candle',
-      act: () => startWait('Lighting a candle…', 3, 0.2, () => { doneSnd(); toast('Nor Varagavank', 'The flame holds in the draught. For grandmother, for uncle Armen at his post, for the lights to come back.', 7000); advance(); }) },
-    { k: 'back', ch: 5, title: 'The road home', desc: 'It is a long way back over the pass. Take the bus to Vanadzor from the Berd bus station (press E at the shelter).',
-      target: () => W.poi.busV, tick: () => { if (reg() === 0 && !busy) { inv.honey = 0; doneSnd(); toast('Home again', 'Honey from Shamshadin on the table, and the whole family asking about Berd.', 7000); advance(); } } },
-    { k: 'nbus', ch: 6, title: 'The bus to Noyemberyan', desc: 'Cousin Gayane has found work as a teacher in Noyemberyan, a border town in the north of Tavush. Take her box of books there. The bus leaves from the second stop on the station square (press E there).',
+    { k: 'nbus', ch: 5, title: 'The bus to Noyemberyan', desc: 'Cousin Gayane has found work as a teacher in Noyemberyan, a border town in the north of Tavush. Take her box of books there. The bus leaves from the second stop on the station square (press E there).',
       target: () => W.poi.busVN, tick: () => { if (reg() === 2 && !busy) advance(); } },
-    { k: 'nschool', ch: 6, title: 'Books for School No. 2', desc: 'Carry the books to School No. 2 on Dprotsakanneri street, uphill from the bus station. Press E at the door.',
+    { k: 'nschool', ch: 5, title: 'Books for School No. 2', desc: 'Carry the books to School No. 2 on Dprotsakanneri street, uphill from the bus station. Press E at the door.',
       target: () => W.poi.nschool, r: 6, car: true, hint: 'E — hand over the books',
       act: () => { inv.books = 0; pickupSnd(); toast('The headmistress', '“Books! We teach three classes around one stove. Tell Gayane we start on Monday. And could you look in at the post office? The postman is ill.”', 7000); advance(); } },
-    { k: 'npost', ch: 6, title: 'The postman is ill', desc: 'Go to the post office (ՓՈՍՏ) on November 29 street, the main street of the town, and ask how you can help (press E).',
+    { k: 'npost', ch: 5, title: 'The postman is ill', desc: 'Go to the post office (ՓՈՍՏ) on November 29 street, the main street of the town, and ask how you can help (press E).',
       target: () => W.poi.npost, r: 6, car: true, hint: 'E — ask about the letters',
       act: () => { pickupSnd(); toast('The postmistress', '“Five letters from the soldiers at the front. Their mothers have been waiting for three weeks. Take them round, please.”', 6500); advance(); } },
-    { k: 'nletters', ch: 6, title: 'Letters from the front', desc: 'Deliver the 5 letters on foot, one to each street. The marker shows the nearest address; the street names are on blue plates.',
+    { k: 'nletters', ch: 5, title: 'Letters from the front', desc: 'Deliver the 5 letters on foot, one to each street. The marker shows the nearest address; the street names are on blue plates.',
       collect: { list: () => W.letters, n: 5, r: 2.6, item: 'letters', mk: letterMesh }, target: () => nearestPick(),
       done: () => { inv.letters = 0; doneSnd(); toast('All five delivered', 'At the last gate a woman reads her letter standing in the snow, then reads it aloud to the whole street.', 7000); advance(); } },
-    { k: 'nrace', ch: 6, title: 'The boys at the stadium', desc: 'There is shouting from the town stadium. Go and see what the boys are up to (press E).',
+    { k: 'nrace', ch: 5, title: 'The boys at the stadium', desc: 'There is shouting from the town stadium. Go and see what the boys are up to (press E).',
       target: () => W.poi.nstad, r: 7, hint: 'E — talk to the boys',
       act: () => { pickupSnd(); toast('The boys', '“From Vanadzor? They say nobody runs there, they only stand in queues. One lap, eight flags. Ready?”', 5000); advance(); } },
-    { k: 'nlap', ch: 6, title: 'One lap in the snow', desc: 'Run round the pitch and touch all 8 flags before the time is up. Hold Shift to run.', descT: 'Run round the pitch and touch all 8 flags before the time is up. Push the stick past its edge to run.', limit: 60,
+    { k: 'nlap', ch: 5, title: 'One lap in the snow', desc: 'Run round the pitch and touch all 8 flags before the time is up. Hold Shift to run.', descT: 'Run round the pitch and touch all 8 flags before the time is up. Push the stick past its edge to run.', limit: 60,
       collect: { list: () => W.nflags, n: 8, r: 2.4, item: 'flags', mk: flagMesh }, target: () => nearestPick(),
       done: () => { inv.flags = 0; doneSnd(); toast('A new record', '“Not bad for someone from the city!” They let you take the first penalty.', 6000); advance(); },
       fail: () => { inv.flags = 0; beep(160, 0.5, 'sawtooth', 0.12); toast('Out of breath', 'The boys are laughing. Talk to them to try again.', 5000); setQuest(QUESTS.findIndex((x) => x.k === 'nrace')); } },
-    { k: 'nsargis', ch: 6, title: 'The salty biscuit', desc: 'The feast of Saint Sargis is near. The young eat a salty biscuit and go to bed thirsty: whoever brings water in the dream is the one they will marry. Light a candle at Surb Sargis church, east of the main street (press E at the door).',
+    { k: 'nsargis', ch: 5, title: 'The salty biscuit', desc: 'The feast of Saint Sargis is near. The young eat a salty biscuit and go to bed thirsty: whoever brings water in the dream is the one they will marry. Light a candle at Surb Sargis church, east of the main street (press E at the door).',
       target: () => W.poi.nsargis, r: 6, car: true, hint: 'E — light a candle',
       act: () => startWait('Lighting a candle…', 3, 0.4, () => { inv.flowers = 2; doneSnd(); toast('Surb Sargis', 'An old woman presses a biscuit and two carnations into your hand: “The biscuit is for you. The flowers are for my father, up at the memorial. My legs will not carry me.”', 8000); advance(); }) },
-    { k: 'nmem', ch: 6, title: 'Two carnations', desc: 'The memorial to the fallen of 1941–45 stands above the main street, a kilometre to the north. Lay the flowers there (press E).',
+    { k: 'nmem', ch: 5, title: 'Two carnations', desc: 'The memorial to the fallen of 1941–45 stands above the main street, a kilometre to the north. Lay the flowers there (press E).',
       target: () => W.poi.nmem, r: 6, car: true, hint: 'E — lay the flowers',
       act: () => { inv.flowers = 0; inv.jam = 1; doneSnd(); toast('At the memorial', 'The snow is quiet here. On the way down somebody’s grandmother stops you and gives you a jar of fig jam “for the road”.', 7000); advance(); } },
-    { k: 'nback', ch: 6, title: 'Back to Vanadzor', desc: 'It is getting late. Take the bus home from the Noyemberyan bus station, beside the park (press E at the shelter).',
+    { k: 'nback', ch: 5, title: 'Back to Vanadzor', desc: 'It is getting late. Take the bus home from the Noyemberyan bus station, beside the park (press E at the shelter).',
       target: () => W.poi.busVN, tick: () => { if (reg() === 0 && !busy) { inv.jam = 0; doneSnd(); toast('Fig jam and tea', 'The lamp is lit, the kettle sings, and Gayane asks about every street of her new town.', 7000); advance(); } } },
-    { k: 'free', ch: 7, title: 'Free roam', desc: 'All errands done. Explore Vanadzor, Paravakar, Shamshadin and Noyemberyan, and find the 8 cassette tapes. The buses leave from the station square.', target: () => null },
+    { k: 'free', ch: 6, title: 'Free roam', desc: 'All errands done. Explore Vanadzor, Paravakar and Noyemberyan, and find the 8 cassette tapes. The buses leave from the station square.', target: () => null },
   ];
   const OLD_KEYS = ['bread', 'wood', 'kero', 'home', 'water', 'med', 'grandma', 'petrol', 'duc', 'train', 'evening', 'flour', 'aunt', 'sheep', 'summit', 'aid'];
   const NTASK = QUESTS.length - 1;
@@ -437,7 +429,7 @@
     try {
       const s = JSON.parse(localStorage.getItem(SAVE) || 'null');
       if (!s) return false;
-      const key = s.qk === 'free' && !(s.v >= 2) ? 'nbus' : s.qk || OLD_KEYS[s.qi | 0] || 'bread'; // games finished before Noyemberyan was added go on to it; older saves stored a position in the (shorter) task list
+      const key = s.qk === 'free' && !(s.v >= 2) ? 'nbus' : (['bus', 'parcel', 'fort', 'monastery', 'back'].includes(s.qk) ? 'nbus' : s.qk) || OLD_KEYS[s.qi | 0] || 'bread'; // games finished before Noyemberyan was added go on to it; older saves stored a position in the (shorter) task list
       qi = Math.max(0, QUESTS.findIndex((q) => q.k === key)); Object.assign(inv, s.inv || {}); tapesGot = s.tapesGot || []; marks = (s.marks || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXMARK * 2); season = s.season || 'winter'; tod = s.tod ?? tod; fuel = s.fuel ?? fuel; startR = s.rg ?? (s.sh ? 1 : 0);
       return true;
     } catch (e) { return false; }
@@ -465,6 +457,7 @@
       const elp = ac.createBiquadFilter(); elp.type = 'lowpass'; elp.frequency.value = 380;
       const eg = ac.createGain(); eg.gain.value = 0;
       o.connect(elp); o2.connect(elp); elp.connect(eg); eg.connect(master); o.start(); o2.start();
+      { const sg = ac.createGain(), bp = ac.createBiquadFilter(), ns = ac.createBufferSource(); ns.buffer = buf; ns.loop = true; bp.type = 'bandpass'; bp.frequency.value = 950; bp.Q.value = 2.5; sg.gain.value = 0; ns.connect(bp); bp.connect(sg); sg.connect(master); ns.start(); AU.skidG = sg; } // tyres
       AU.eng = o; AU.eng2 = o2; AU.engG = eg;
       VZ.Radio.init(ac, master);
     } catch (e) { AU.ctx = null; }
@@ -603,8 +596,8 @@
     $('bar').querySelector('span').textContent = VZ.t(label);
     $('bar').classList.add('on');
   }
-  /* ---------- travel between Vanadzor and Shamshadin ---------- */
-  const reg = () => VZ.region(P.inCar ? C.x : P.x), inS = () => reg() === 1, REGION = ['Vanadzor', 'Shamshadin', 'Noyemberyan'];
+  /* ---------- travel between Vanadzor, Paravakar and Noyemberyan ---------- */
+  const reg = () => VZ.region(P.inCar ? C.x : P.x), inS = () => reg() === 1, REGION = ['Vanadzor', 'Paravakar', 'Noyemberyan'];
   const stopIn = (r) => W.stops.find((s) => VZ.region(s.p.x) === r).p;
   // the stop to walk to when the target is in another region: the right bus from Vanadzor, or the one back to it
   const stopFor = (t) => (reg() ? stopIn(reg()) : W.stops.find((s) => s.to === VZ.region(t.x)).p);
@@ -615,7 +608,7 @@
     setTimeout(() => {
       const dest = to ? stopIn(to) : W.stops.find((s) => s.to === reg()).p;
       const dx = dest.x + (to === 1 ? 4 : 0), dz = dest.z + (to === 1 ? 0 : 3);
-      if (P.inCar) { C.x = dx + 3; C.z = dz; C.v = 0; C.h = to === 1 ? 0 : PI / 2; car.position.set(C.x, VZ.ground(C.x, C.z), C.z); }
+      if (P.inCar) { settleCar(); C.y = undefined; C.x = dx + 3; C.z = dz; C.h = to === 1 ? 0 : PI / 2; car.position.set(C.x, VZ.ground(C.x, C.z), C.z); }
       P.x = dx; P.z = dz; P.y = VZ.ground(P.x, P.z);
       hero.g.position.set(P.x, P.y, P.z);
       if (cousin) cousin.p.g.position.set(P.x + 1.5, P.y, P.z + 1.5);
@@ -630,7 +623,7 @@
   }
   function ride(to) {
     if (to === 2 && QUESTS[qi].k === 'nbus') inv.books = 1;
-    travel(to, () => toast(['Vanadzor', 'Berd, Shamshadin', 'Noyemberyan'][to], ['Back over the pass to Vanadzor.', 'The bus winds down through the forests of Tavush.', 'Down the Debed gorge, past Alaverdi, and up into the hills by the border.'][to]));
+    travel(to, () => toast(['Vanadzor', 'Paravakar', 'Noyemberyan'][to], ['Back over the pass to Vanadzor.', 'The bus winds down through the forests of Tavush.', 'Down the Debed gorge, past Alaverdi, and up into the hills by the border.'][to]));
   }
   function busStopNear() {
     const o = P.inCar ? C : P;
@@ -697,11 +690,13 @@
   const fleet = [];
   function setupFleet() {
     const arrow = new THREE.ConeGeometry(0.28, 0.55, 4).rotateX(PI), am = new THREE.MeshBasicMaterial({ color: 0xffcf6b, transparent: true, opacity: 0.9 });
-    const add = (m, c, name) => { const a = new THREE.Mesh(arrow, am); a.position.y = 2.7; m.add(a); fleet.push({ m, C: c, name, a }); };
+    const add = (m, c, name) => { const a = new THREE.Mesh(arrow, am); a.position.y = 2.7;
+      const u = m.userData, b = new THREE.Group(), keep = new Set([...u.wheels, ...u.steer, spot, spot.target]); // the body rocks on its springs, the wheels stay on the road
+      for (const q of [...m.children]) if (!keep.has(q)) b.add(q); m.add(b, a); u.body = b; fleet.push({ m, C: c, name, a }); };
     add(car, C, 'Zhiguli 2106');
     const segs = []; for (const p of W.paths) for (let i = 0; i < p.pts.length; i++) { const a = p.pts[i], b = p.pts[(i + 1) % p.pts.length]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 900) segs.push([a[0], a[1], b[0], b[1]]); }
     const toRoad = (x, z, near) => { let best = 1e9, h = 0; for (const [ax, az, bx, bz] of near) { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < best) { best = d; h = Math.atan2(dx, dz); } } return [best, h]; };
-    for (const [k, type, color, name] of [['busN', 'niva', '#a02a20', 'Niva'], ['nschool', 'vaz2101', '#7fa2b8', 'Zhiguli 2101'], ['nhosp', 'volga', '#2c3c62', 'Volga'], ['busS', 'niva', '#4f6b48', 'Niva'], ['fort', 'uaz', '#5b7a52', 'UAZ'], ['monastery', 'vaz2101', '#a02a20', 'Zhiguli 2101'], ['station', 'vaz2107', '#e8e2d0', 'Zhiguli 2107'], ['paravakar', 'niva', '#cdb040', 'Niva']]) {
+    for (const [k, type, color, name] of [['busN', 'niva', '#a02a20', 'Niva'], ['nschool', 'vaz2101', '#7fa2b8', 'Zhiguli 2101'], ['nhosp', 'volga', '#2c3c62', 'Volga'], ['busS', 'niva', '#4f6b48', 'Niva'], ['post', 'uaz', '#5b7a52', 'UAZ'], ['aunt', 'vaz2101', '#a02a20', 'Zhiguli 2101'], ['station', 'vaz2107', '#e8e2d0', 'Zhiguli 2107']]) {
       const p = W.poi[k]; if (!p) continue;
       const near = segs.filter((s) => Math.min(Math.hypot(s[0] - p.x, s[1] - p.z), Math.hypot(s[2] - p.x, s[3] - p.z)) < 500);
       let best = null;
@@ -732,8 +727,8 @@
   }
   function enterCar(f) {
     if (f.m !== car) { car = f.m; C = f.C; car.add(spot, spot.target); } // the headlights go with the driver
-    releaseStick(); P.inCar = true; hero.g.visible = false; driver(true);
-    toast(f.name, isTouch ? 'Forward and reverse on the right, the steering wheel on the left.' : 'W/S drive · A/D steer · Space brake · R radio · E get out', 3000);
+    releaseStick(); settleCar(); P.inCar = true; hero.g.visible = false; driver(true);
+    toast(f.name, isTouch ? 'Forward and reverse on the right, the steering wheel on the left.' : 'W/S drive · A/D steer · Space handbrake · R radio · E get out', 3000);
     VZ.Radio.setCar(true);
     if (!radioUsed) { radioUsed = true; VZ.Radio.turnOn(); }
     $('radio').classList.add('on');
@@ -742,7 +737,7 @@
     if (Math.abs(C.v) > 3) { toast('Slow down first', ''); return; }
     const lx = C.x + Math.cos(C.h) * 1.8, lz = C.z - Math.sin(C.h) * 1.8;
     P.x = lx; P.z = lz; collide(P, 0.4); P.y = VZ.ground(P.x, P.z);
-    releaseStick(); P.inCar = false; hero.g.visible = !firstPerson; C.v = 0; driver(false);
+    releaseStick(); P.inCar = false; hero.g.visible = !firstPerson; settleCar(); if (car.userData.body) car.userData.body.rotation.set(0, 0, 0); driver(false);
     VZ.Radio.setCar(false);
     $('radio').classList.remove('on');
   }
@@ -788,6 +783,7 @@
     switch (e.code) {
       case 'KeyE': case 'KeyF': action(); break;
       case 'KeyM': toggleMap(); break;
+      case 'KeyB': { const o = P.inCar ? C : P; addNote(o.x, o.z, [-Math.sin(yaw), -Math.cos(yaw)]); break; }
       case 'Equal': case 'NumpadAdd': if ($('bigmap').classList.contains('on')) mapZoom(1.5); break;
       case 'Minus': case 'NumpadSubtract': if ($('bigmap').classList.contains('on')) mapZoom(1 / 1.5); break;
       case 'KeyT': fast = !fast; toast(fast ? 'Time ×20' : 'Normal time', ''); break;
@@ -886,7 +882,7 @@
     };
     hold('tE', () => action()); hold('tJump', () => { touchJump = true; }, () => { touchJump = false; });
     hold('tGas', () => { keys.KeyW = true; }, () => { keys.KeyW = false; }); hold('tBrake', () => { keys.KeyS = true; }, () => { keys.KeyS = false; });
-    hold('tHorn', () => honk());
+    hold('tHorn', () => honk()); hold('tHand', () => { keys.Space = true; }, () => { keys.Space = false; });
     const tap = (id, f) => $(id).addEventListener('click', (e) => { e.stopPropagation(); f(); });
     tap('tRadio', () => { if (P.inCar) radioUI(!$('radio').classList.contains('show')); });
     tap('tMenu', () => togglePause(true)); tap('mini', () => toggleMap()); tap('hint', () => action());
@@ -936,8 +932,8 @@
   /* ---------- big map ---------- */
   let mapR = null; // the town chosen on the map; null: the one the player is in
   const mreg = () => mapR ?? reg();
-  const BUS = ['Vanadzor: press “Go by bus”, or walk to the green ring at the bus station.', 'Shamshadin: press “Go by bus”, or walk to the green ring on the station square in Vanadzor.', 'Noyemberyan: press “Go by bus”, or walk to the second green ring on the station square in Vanadzor.'];
-  const mapCap = () => VZ.t(mreg() !== reg() ? BUS[mreg()] : [isTouch ? '{0}, 1993 · pinch to zoom, drag to move, tap to mark' : '{0}, 1993 · wheel zooms, drag moves, click sets or removes a mark · M closes', ['Vanadzor', 'Shamshadin (Tavush)', 'Noyemberyan (Tavush)'][reg()]]);
+  const BUS = ['Vanadzor: press “Go by bus”, or walk to the green ring at the bus station.', 'Paravakar: press “Go by bus”, or walk to the green ring on the station square in Vanadzor.', 'Noyemberyan: press “Go by bus”, or walk to the second green ring on the station square in Vanadzor.'];
+  const mapCap = () => VZ.t(mreg() !== reg() ? BUS[mreg()] : [isTouch ? '{0}, 1993 · pinch to zoom, drag to move, tap to mark' : '{0}, 1993 · wheel zooms, drag moves, click sets or removes a mark · M closes', ['Vanadzor', 'Paravakar (Tavush)', 'Noyemberyan (Tavush)'][reg()]]);
   function toggleMap() {
     const on = !$('bigmap').classList.contains('on');
     $('bigmap').classList.toggle('on', on);
@@ -956,10 +952,45 @@
     return { rg, span, x0: MV.cx - span / 2, z0: MV.cz - span / 2 };
   }
   function mapZoom(f, wx = MV.cx, wz = MV.cz) {
-    const nz = clamp(MV.zoom * f, 1, mreg() === 2 ? 8 : 5), k = MV.zoom / nz;
+    const nz = clamp(MV.zoom * f, 1, mreg() ? 8 : 5), k = MV.zoom / nz;
     MV.cx = wx + (MV.cx - wx) * k; MV.cz = wz + (MV.cz - wz) * k; MV.zoom = nz; drawBigMap();
   }
+  /* notes: numbered red points the player leaves to say "change something here"; they stay until deleted */
+  let notes = [], noteTap = false; const NOTES = 'vanadzor93-notes', MAXNOTE = 60;
+  try { notes = (JSON.parse(localStorage.getItem(NOTES)) || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXNOTE); } catch (e) { /* none */ }
+  const saveNotes = () => { try { localStorage.setItem(NOTES, JSON.stringify(notes)); } catch (e) { /* storage off */ } };
+  const noteLine = (m, i) => { const ri = VZ.region(m.x), rg = W.regions[ri], x = Math.round(m.x - rg.cx), z = Math.round(m.z - rg.cz); return '#' + (i + 1) + ' ' + rg.name + ' x=' + x + ' z=' + z + (ri === 1 && VZ.PAR.info ? ' ' + VZ.PAR.info(m.x - rg.cx, m.z - rg.cz, m.f) : ''); };
+  function addNote(wx, wz, f) {
+    if (notes.length >= MAXNOTE) { toast('Too many notes', 'Delete some first.'); return; }
+    notes.push({ x: Math.round(wx * 10) / 10, z: Math.round(wz * 10) / 10, f }); saveNotes(); beep(990, 0.08, 'triangle', 0.12);
+    const rg = W.regions[VZ.region(wx)]; toast(['Note {0}', notes.length], ['x {0} · z {1}', Math.round(wx - rg.cx), Math.round(wz - rg.cz)], 2600);
+  }
+  function toggleNote(wx, wz, pick) {
+    const i = notes.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick);
+    if (i >= 0) { notes.splice(i, 1); saveNotes(); beep(330, 0.08, 'triangle', 0.1); } else addNote(wx, wz);
+    drawBigMap();
+  }
+  function notesText() { const o = P.inCar ? C : P; return notes.length ? notes.map(noteLine).join('\n') : noteLine(o, -1).replace('#0', 'me'); }
+  const noteBeams = [];
+  function updateNotes() {
+    const here = reg(); let k = 0;
+    for (const m of notes) {
+      if (VZ.region(m.x) !== here) continue;
+      let b = noteBeams[k++]; if (!b) { b = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 24, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, fog: false })); scene.add(b); noteBeams.push(b); }
+      b.visible = true; b.position.set(m.x, VZ.ground(m.x, m.z) + 12, m.z);
+    }
+    for (; k < noteBeams.length; k++) noteBeams[k].visible = false;
+  }
+  function drawNotes(g, PX, PZ, r, S) {
+    const here = S ? reg() : mreg();
+    notes.forEach((m, i) => {
+      if (VZ.region(m.x) !== here) return; const x = PX(m.x), y = PZ(m.z); if (S && (x < 0 || y < 0 || x > S || y > S)) return;
+      g.fillStyle = '#e0392b'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+      if (!S) { g.fillStyle = '#fff'; g.font = '700 10px "PT Sans", "Noto Sans Armenian", sans-serif'; g.textAlign = 'center'; g.fillText(String(i + 1), x, y + 3.5); }
+    });
+  }
   function toggleMark(wx, wz, pick) {
+    if (noteTap) return toggleNote(wx, wz, pick);
     const i = marks.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick);
     if (i >= 0) { marks.splice(i, 1); beep(330, 0.08, 'triangle', 0.1); }
     else { if (marks.filter((m) => VZ.region(m.x) === mreg()).length >= MAXMARK) marks.splice(marks.findIndex((m) => VZ.region(m.x) === mreg()), 1); marks.push({ x: Math.round(wx), z: Math.round(wz) }); beep(880, 0.08, 'triangle', 0.12); }
@@ -990,6 +1021,17 @@
     btn('mzMe', () => { if (mreg() !== reg()) showRegion(null); const o = P.inCar ? C : P; MV.cx = o.x; MV.cz = o.z; if (MV.zoom < 2) MV.zoom = 2.5; drawBigMap(); });
     btn('mzClear', () => { marks = marks.filter((m) => VZ.region(m.x) !== mreg()); save(); drawBigMap(); });
     btn('mzClose', toggleMap);
+    const tapText = () => { $('mzTap').textContent = VZ.t(noteTap ? 'Tap adds: note' : 'Tap adds: mark'); $('mzTap').classList.toggle('on', noteTap); };
+    btn('mzNote', () => { const o = P.inCar ? C : P; if (mreg() !== reg()) showRegion(null); addNote(o.x, o.z, [-Math.sin(yaw), -Math.cos(yaw)]); drawBigMap(); });
+    btn('mzTap', () => { noteTap = !noteTap; tapText(); });
+    btn('mzCopy', () => {
+      const t = notesText(), box = $('notesbox'), ta = $('notesout'); ta.value = t; box.hidden = false; ta.focus(); ta.select();
+      const ok = () => { $('notesmsg').textContent = VZ.t('Copied. Paste it into the chat.'); }, no = () => { $('notesmsg').textContent = VZ.t('Select the text and copy it.'); };
+      try { navigator.clipboard.writeText(t).then(ok, () => { try { document.execCommand('copy') ? ok() : no(); } catch (e) { no(); } }); } catch (e) { try { document.execCommand('copy') ? ok() : no(); } catch (e2) { no(); } }
+    });
+    btn('notesDel', () => { notes = []; saveNotes(); $('notesbox').hidden = true; drawBigMap(); });
+    btn('notesClose', () => { $('notesbox').hidden = true; });
+    $('notesbox').addEventListener('click', (e) => e.stopPropagation()); VZ.noteTapText = tapText;
     btn('mzGo', () => { // by bus, straight from the map
       const to = mreg(), o = P.inCar ? C : P; if (busy || to === reg()) return;
       toggleMap();
@@ -1003,6 +1045,7 @@
   [...$('maptabs').children].forEach((b, i) => b.addEventListener('click', (e) => { e.stopPropagation(); showRegion(i); b.blur(); }));
   const markBeams = [];
   function updateMarks() {
+    updateNotes();
     const o = P.inCar ? C : P, here = reg();
     while (markBeams.length < MAXMARK) {
       const b = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
@@ -1017,6 +1060,7 @@
     for (; k < markBeams.length; k++) markBeams[k].visible = false;
   }
   function drawMarks(g, PX, PZ, r, S) {
+    drawNotes(g, PX, PZ, r, S);
     const here = S ? reg() : mreg(); let n = 0;
     for (const m of marks) {
       if (VZ.region(m.x) !== here) continue; n++;
@@ -1368,7 +1412,7 @@
       c.h = angLerp(c.h, p.h, dt * 6);
       c.m.position.set(p.x, Math.max(0, VZ.ground(p.x, p.z)), p.z);
       c.m.rotation.y = c.h; VZ.spinWheels(c.m, c.v * dt);
-      if (p.x < -12000) { const sx = Math.sin(c.h) * 1.3, sz = Math.cos(c.h) * 1.3; c.m.rotation.order = 'YXZ'; c.m.rotation.x = -Math.atan2(VZ.ground(p.x + sx, p.z + sz) - VZ.ground(p.x - sx, p.z - sz), 2.6); c.m.position.y += 0.12; } // hilly streets
+      if (Math.abs(p.x) > 12000) { const sx = Math.sin(c.h) * 1.3, sz = Math.cos(c.h) * 1.3; c.m.rotation.order = 'YXZ'; c.m.rotation.x = -Math.atan2(VZ.ground(p.x + sx, p.z + sz) - VZ.ground(p.x - sx, p.z - sz), 2.6); c.m.position.y += 0.12; } // hilly streets
     }
     for (const w of walkers) {
       const p = w.p;
@@ -1456,51 +1500,95 @@
     hero.g.rotation.y = P.face;
   }
   let shake = 0, fuelWarned = -99;
+  /* Driving. The car has momentum of its own: C.v forward and C.lat sideways speed, C.w turning speed.
+     The front wheels ask for a turn, the tyres can only give so much of it, and what they cannot hold becomes a slide. */
+  const WB = 2.45, GEARS = [0, 6.5, 12, 18.5, 30];
+  const toward = (v, t, d) => (v < t ? Math.min(t, v + d) : Math.max(t, v - d));
+  // an obstacle pushed the car along (nx, nz): lose the speed into it, keep the speed along it, and swing round if a corner was hit
+  function bump(nx, nz, arm) {
+    const l = Math.hypot(nx, nz); if (l < 1e-5) return; nx /= l; nz /= l;
+    const sx = Math.sin(C.h), sz = Math.cos(C.h), vx = sx * C.v + sz * C.lat, vz = sz * C.v - sx * C.lat, into = vx * nx + vz * nz;
+    if (into >= 0) return;
+    const j = -into * 1.22, ux = (vx + nx * j) * 0.985, uz = (vz + nz * j) * 0.985;
+    C.v = ux * sx + uz * sz; C.lat = ux * sz - uz * sx;
+    C.w = clamp(C.w + arm * (nx * sz - nz * sx) * Math.min(j, 10) * 0.14, -2.2, 2.2);
+    if (-into > 3.5 && clock.elapsedTime - (C.banged || 0) > 0.25) { C.banged = clock.elapsedTime; shake = Math.min(1, -into / 16); beep(90, 0.25, 'sawtooth', Math.min(0.2, -into * 0.018)); beep(60, 0.3, 'square', Math.min(0.15, -into * 0.013)); }
+  }
+  function driveStep(dt, th, st, hand, wet) {
+    const sp = Math.abs(C.v), fwd = C.v > 0.3, back = C.v < -0.3;
+    // engine: strong pull at low speed, little left near the top; the pedal against the motion is the brake
+    let acc = 0;
+    if (hand) acc = -Math.sign(C.v) * Math.min(5, sp / dt);
+    else if (th > 0) acc = back ? 13 * th : 6.4 * th * Math.max(0, 1 - Math.pow(Math.max(0, C.v) / 27, 1.7));
+    else if (th < 0) acc = fwd ? 12 * th : 4.2 * th * Math.max(0, 1 - sp / 7.5);
+    acc -= C.v * 0.035 + Math.sign(C.v) * Math.min(th ? 0.25 : 1.3, sp / dt); // air and rolling drag, engine braking
+    acc -= Math.sin(C.pitch || 0) * (th || sp > 0.6 ? 7 : 0); // slopes; a standing car stays where it is
+    C.v += acc * dt; if (!th && Math.abs(C.v) < 0.08) C.v = 0;
+    // steering: the wheels take time to turn, and turn less the faster the car goes
+    C.si = toward(C.si || 0, st, dt * (Math.sign(st) !== Math.sign(C.si || 0) || Math.abs(st) < Math.abs(C.si) ? 8 : 4.6));
+    const slide = hand && sp > 4, hold = (wet ? 16 : 19) * (slide ? 1.4 : 1), lock = Math.min(0.5, Math.atan((WB * hold) / Math.max(1, C.v * C.v)));
+    const turn = (C.v * Math.tan(C.si * lock)) / WB;
+    C.w = (C.w || 0) + (clamp(turn * (slide ? 1.3 : 1), -2.8, 2.8) - (C.w || 0)) * Math.min(1, dt * (slide ? 5 : 9));
+    // the body turns, the momentum does not: part of the speed becomes sideways and the tyres bring it back
+    const dh = C.w * dt, c = Math.cos(dh), s = Math.sin(dh), v = C.v, lat = C.lat || 0;
+    C.h += dh; C.v = v * c + lat * s; C.lat = lat * c - v * s;
+    const grip = (slide ? 1.1 : Math.abs(C.lat) > 4.5 ? 4.5 : 9) * (wet ? 0.72 : 1), keep = Math.exp(-grip * dt), lost = Math.abs(C.lat) * (1 - keep);
+    C.lat *= keep; if (!slide && C.v > 1) C.v += lost * 0.35; // a car coming out of a slide keeps some of its speed
+    C.v = clamp(C.v, -7.5, 28); C.acc = acc;
+    const sx = Math.sin(C.h), sz = Math.cos(C.h);
+    C.x += (sx * C.v + sz * C.lat) * dt; C.z += (sz * C.v - sx * C.lat) * dt;
+    for (const k of [1.3, -1.3]) {
+      const x = C.x + sx * k, z = C.z + sz * k, o = { x, z };
+      if (collide(o, 0.95)) { C.x += o.x - x; C.z += o.z - z; bump(o.x - x, o.z - z, k); }
+    }
+    const other = (x, z, r) => {
+      for (const k of [1.2, -1.2]) { const dx = C.x + sx * k - x, dz = C.z + sz * k - z, d = Math.hypot(dx, dz); if (d < r && d > 0.01) { C.x += (dx / d) * (r - d); C.z += (dz / d) * (r - d); bump(dx, dz, k); } }
+    };
+    for (const t of traffic) { const p = t.m.position; if (Math.abs(p.x - C.x) > 9 || Math.abs(p.z - C.z) > 9) continue; const n = t.m.userData.len > 6 ? [2.4, 0, -2.4] : [1.1, -1.1]; for (const k of n) other(p.x + Math.sin(t.h) * k, p.z + Math.cos(t.h) * k, 1.85); }
+    for (const f of fleet) if (f.C !== C && Math.abs(f.C.x - C.x) < 8 && Math.abs(f.C.z - C.z) < 8) for (const k of [1.1, -1.1]) other(f.C.x + Math.sin(f.C.h) * k, f.C.z + Math.cos(f.C.h) * k, 1.8);
+  }
+  // black tyre marks (dark tracks in the snow), the oldest replaced by the newest
+  const marksN = 500; let skid = null, skidI = 0, skidAt = [0, 0];
+  function skidMark(x, z, h) {
+    if (!skid) {
+      skid = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.75).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x15130f, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), marksN);
+      skid.frustumCulled = false; const z0 = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < marksN; i++) skid.setMatrixAt(i, z0); scene.add(skid);
+    }
+    const o = skidMark.o || (skidMark.o = new THREE.Object3D()); o.rotation.order = 'YXZ';
+    const fx = Math.sin(h) * 0.5, fz = Math.cos(h) * 0.5;
+    o.position.set(x, VZ.ground(x, z) + (VZ.region(x) === 2 ? 0.2 : 0.07), z); // just above the road surface
+    o.rotation.set(-Math.atan2(VZ.ground(x + fx, z + fz) - VZ.ground(x - fx, z - fz), 1), h, 0); o.updateMatrix();
+    skid.setMatrixAt(skidI = (skidI + 1) % marksN, o.matrix); skid.instanceMatrix.needsUpdate = true;
+  }
+  const settleCar = () => { Object.assign(C, { v: 0, lat: 0, w: 0, si: 0, acc: 0, roll: 0, rollV: 0, dip: 0, dipV: 0 }); };
   function driveCar(dt) {
-    let [ix, iz] = inputVec();
-    const th = iz, st = -ix;
-    if (th > 0) C.v += (C.v < 0 ? 16 : 7.5) * th * dt;
-    else if (th < 0) C.v += (C.v > 0 ? 16 : 5) * th * dt;
-    else C.v -= Math.sign(C.v) * Math.min(Math.abs(C.v), 2.5 * dt);
-    if (keys.Space) C.v -= Math.sign(C.v) * Math.min(Math.abs(C.v), 22 * dt);
-    C.v -= Math.sin(C.pitch || 0) * 9 * dt; // gravity on a slope
-    C.v = clamp(C.v, -7, 27);
-    fuel = Math.max(0, fuel - Math.abs(C.v) * dt * 0.00003);
+    const [ix, iz] = inputVec(), hand = !!keys.Space, wet = season === 'winter';
+    const st = -Math.sign(ix) * Math.pow(Math.abs(ix), 1.35); // small movements of the wheel are small corrections
+    const n = Math.max(1, Math.ceil(dt / 0.0125)); for (let i = 0; i < n; i++) driveStep(dt / n, iz, st, hand, wet);
+    fuel = 1; // the tank never runs dry
     if (fuel <= 0) {
       C.v = clamp(C.v, -2, 3.5);
       if (clock.elapsedTime - fuelWarned > 25) { fuelWarned = clock.elapsedTime; toast('Out of petrol', 'The Zhiguli crawls on fumes. The roadside sellers are on the western highway.', 5000); }
     }
-    const g0 = VZ.ground(C.x, C.z);
-    if (g0 < -0.5) C.v = clamp(C.v, -2.5, 2.5);
-    C.steer = lerp(C.steer, st * 0.55, Math.min(1, dt * 5));
-    C.h += (C.steer * C.v * dt) / 2.5;
-    const sx = Math.sin(C.h), sz = Math.cos(C.h);
-    C.x += sx * C.v * dt; C.z += sz * C.v * dt;
-    let hit = false;
-    for (const k of [1.3, -1.3]) {
-      const o = { x: C.x + sx * k, z: C.z + sz * k };
-      if (collide(o, 0.95)) { hit = true; C.x = o.x - sx * k; C.z = o.z - sz * k; }
-    }
-    for (const t of traffic) {
-      const dx = C.x - t.m.position.x, dz = C.z - t.m.position.z, d = Math.hypot(dx, dz);
-      const rr = t.m.userData.len > 6 ? 4.2 : 2.6;
-      if (d < rr && d > 0.01) { C.x = t.m.position.x + (dx / d) * rr; C.z = t.m.position.z + (dz / d) * rr; hit = true; }
-    }
-    for (const f of fleet) if (f.C !== C) { const dx = C.x - f.C.x, dz = C.z - f.C.z, d = Math.hypot(dx, dz); if (d < 2.6 && d > 0.01) { C.x = f.C.x + (dx / d) * 2.6; C.z = f.C.z + (dz / d) * 2.6; hit = true; } }
-    if (hit) {
-      if (Math.abs(C.v) > 6) { shake = Math.min(1, Math.abs(C.v) / 20); beep(90, 0.25, 'sawtooth', 0.2); beep(60, 0.3, 'square', 0.15); }
-      C.v *= -0.25;
-    }
-    const gf = VZ.ground(C.x + sx * 1.3, C.z + sz * 1.3), gb = VZ.ground(C.x - sx * 1.3, C.z - sz * 1.3);
-    const gy = Math.max(gf, gb, VZ.ground(C.x, C.z));
-    car.position.set(C.x, gy, C.z);
-    C.pitch = Math.atan2(gf - gb, 2.6);
-    car.rotation.set(-C.pitch, C.h, Math.sin(clock.elapsedTime * 30) * 0.004 * Math.min(1, Math.abs(C.v)));
-    VZ.spinWheels(car, C.v * dt, C.steer);
+    if (VZ.ground(C.x, C.z) < -0.5) { C.v = clamp(C.v, -2.5, 2.5); C.lat *= 0.9; }
+    const sx = Math.sin(C.h), sz = Math.cos(C.h), gf = VZ.ground(C.x + sx * 1.3, C.z + sz * 1.3), gb = VZ.ground(C.x - sx * 1.3, C.z - sz * 1.3), gl = VZ.ground(C.x + sz * 0.7, C.z - sx * 0.7), gr = VZ.ground(C.x - sz * 0.7, C.z + sx * 0.7);
+    const gy = Math.max((gf + gb) / 2, VZ.ground(C.x, C.z)), ease = Math.min(1, dt * 14);
+    C.y = C.y === undefined || Math.abs(C.y - gy) > 1.5 ? gy : lerp(C.y, gy, Math.min(1, dt * 22));
+    C.pitch = lerp(C.pitch || 0, Math.atan2(gf - gb, 2.6), ease); C.bank = lerp(C.bank || 0, Math.atan2(gl - gr, 1.4), ease);
+    car.position.set(C.x, C.y, C.z); car.rotation.set(-C.pitch, C.h, C.bank);
+    // the body leans out of the bend and dips under braking, on soft springs
+    const spring = (k, goal) => { const kv = k + 'V'; C[kv] = (C[kv] || 0) + ((goal - (C[k] || 0)) * 90 - (C[kv] || 0) * 11) * dt; C[k] = clamp((C[k] || 0) + C[kv] * dt, -0.12, 0.12); };
+    spring('roll', clamp(C.v * C.w * 0.0085, -0.085, 0.085)); spring('dip', clamp(-C.acc * 0.0042, -0.045, 0.06));
+    const u = car.userData; if (u.body) u.body.rotation.set(C.dip, 0, C.roll + Math.sin(clock.elapsedTime * 31) * 0.0022);
+    VZ.spinWheels(car, C.v * dt, C.si * lerp(0.56, 0.2, Math.min(1, Math.abs(C.v) / 20)));
+    const slip = Math.abs(C.lat) + (hand && Math.abs(C.v) > 3 ? 2 : 0);
+    if (slip > 2.2 && Math.hypot(C.x - skidAt[0], C.z - skidAt[1]) > 0.55) { const dir = Math.atan2(sx * C.v + sz * C.lat, sz * C.v - sx * C.lat); for (const s of [-0.65, 0.65]) skidMark(C.x - sx * 1.2 + sz * s, C.z - sz * 1.2 - sx * s, dir); skidAt = [C.x, C.z]; }
     if (AU.engG) {
-      AU.engG.gain.value = AU.on ? 0.06 + Math.min(0.08, Math.abs(C.v) * 0.004) : 0;
-      AU.eng.frequency.value = 38 + Math.abs(C.v) * 4.5 + (iz !== 0 ? 8 : 0);
-      AU.eng2.frequency.value = AU.eng.frequency.value / 2;
+      const sp = Math.abs(C.v), g = Math.max(1, GEARS.findIndex((q) => sp < q)), rev = (sp - GEARS[g - 1] * 0.62) / (GEARS[g] - GEARS[g - 1] * 0.62); // the note climbs, then drops with each gear
+      C.rev = lerp(C.rev || 0, clamp(rev, 0, 1) + (iz ? 0.12 : 0), Math.min(1, dt * 7));
+      AU.engG.gain.value = AU.on ? 0.05 + C.rev * 0.05 + (iz ? 0.025 : 0) : 0;
+      AU.eng.frequency.value = 36 + C.rev * 62; AU.eng2.frequency.value = AU.eng.frequency.value / 2;
+      if (AU.skidG) AU.skidG.gain.value = lerp(AU.skidG.gain.value, AU.on && slip > 2.2 ? Math.min(0.16, (slip - 1.5) * 0.04) * (wet ? 0.6 : 1) : 0, Math.min(1, dt * 10));
     }
   }
 
@@ -1517,7 +1605,9 @@
     if (P.inCar) {
       tgt.set(C.x, car.position.y + 1.7, C.z);
       if (clock.elapsedTime - lastMouse > 1.6) {
-        yaw = angLerp(yaw, C.h + PI, dt * 2.5);
+        // follows where the car is going, not where its nose points, so a slide can be seen; a little behind, like a tail
+        const drift = C.v > 4 ? clamp(Math.atan2(C.lat || 0, C.v), -0.5, 0.5) * 0.6 : 0;
+        yaw = angLerp(yaw, C.h + drift + PI, Math.min(1, dt * (1.2 + Math.min(2, Math.abs(C.v) * 0.14))));
         pitch = lerp(pitch, 0.22, dt * 2);
       }
     } else tgt.set(P.x, P.y + 1.6, P.z);
@@ -1528,7 +1618,9 @@
       P.face = yaw + PI;
       return;
     }
-    const dist = P.inCar ? camDist + 3 : camDist;
+    const rush = P.inCar ? Math.min(1, Math.abs(C.v) / 26) : 0, fov = 60 + rush * 11; // speed is felt: the view widens and drops back
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
+    const dist = P.inCar ? camDist + 3 + rush * 1.6 : camDist;
     dirV.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     ray.set(tgt, dirV); ray.far = dist;
     const hits = ray.intersectObjects(W.solids, false);
@@ -1559,7 +1651,7 @@
     else if (questNear()) hint = questNear().hint;
     else if (petrolNear()) hint = 'E — fill the tank';
     else if (carFirst()) hint = carFirst() === fleet[0] ? 'E — drive the Zhiguli' : 'E — get in the car';
-    else if (!P.inCar && busStopNear()) hint = ['E — bus to Vanadzor', 'E — bus to Shamshadin', 'E — bus to Noyemberyan'][busStopNear().to];
+    else if (!P.inCar && busStopNear()) hint = ['E — bus to Vanadzor', 'E — bus to Paravakar', 'E — bus to Noyemberyan'][busStopNear().to];
     else if (P.inCar) hint = 'E — get out · R — radio · [ ] — change song · H — horn';
     else if (carNear()) hint = carNear() === fleet[0] ? 'E — drive the Zhiguli' : 'E — get in the car';
     $('fuel').querySelector('b').style.width = `${Math.round(fuel * 100)}%`;
@@ -1636,7 +1728,7 @@
         if (busy.t >= busy.secs) { const d = busy.done; busy = null; $('bar').classList.remove('on'); d(); }
       } else if (P.inCar) driveCar(dt);
       else movePlayer(dt);
-      if (!P.inCar && AU.engG) AU.engG.gain.value = 0;
+      if (!P.inCar && AU.engG) { AU.engG.gain.value = 0; if (AU.skidG) AU.skidG.gain.value = 0; }
       if (tod >= 24) { tod -= 24; dayN++; }
       questTick();
     }

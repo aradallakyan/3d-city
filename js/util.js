@@ -86,97 +86,24 @@
         h += far * 60 * (fbm(x / 140 + 5, z / 140, 3) - 0.5);
       }
     }
-    // Paravakar: the mountain, the village terrace, the road up from the city
-    if (x > 300 && z < -280) {
-      const PV = VZ.PV;
-      const pd = Math.hypot(x - PV.peak.x, (z - PV.peak.z) * 1.15);
-      h = Math.max(h, h * 0.4 + 430 * Math.exp(-Math.pow(pd / 520, 2)) * (0.9 + 0.2 * fbm(x / 120, z / 120, 3)));
-      const vd = Math.hypot(x - PV.village.x, (z - PV.village.z) * 0.9);
-      h = VZ.lerp(h, 62 + 8 * (fbm(x / 70 + 2, z / 70, 2) - 0.5) + (z - PV.village.z) * -0.025, 1 - ss(190, 330, vd));
-      const rn = roadNear(x, z, PV.roads);
-      if (rn.d < rn.b) h = VZ.lerp(h, rn.y, 1 - ss(rn.w, rn.b, rn.d));
-      // the reservoir: a basin with an earth embankment on the downhill side
-      const LK = PV.lake, ld = Math.hypot(x - LK.x, z - LK.z);
-      if (ld < 110) { const bank = Math.max(h, LK.y + 1.3 - Math.max(0, ld - 60) * 0.42); h = VZ.lerp(bank, LK.y - 3.2, 1 - ss(38, 60, ld)); }
-    }
     // river channel
     const d = Math.abs(z - VZ.riverZ(x));
     if (d < 15.5) h -= 2.6 * (1 - ss(VZ.RIVER_W, 15.5, d));
     return h;
   };
 
-  /* ---------- Shamshadin (Tavush): a second region far east of the city, local coords around (SX, 0) ---------- */
-  // Compressed geography: Berd in the Tavush river valley (south), Paravakar on the hills to the north,
-  // a high forested mountain above the village, the ruined Tavush fortress on a hill by Berd.
-  VZ.SX = 20000;
-  VZ.SH = {
-    riverX: (z) => -150 + 35 * Math.sin(z / 300) + 15 * Math.sin(z / 90 + 2),
-    berd: { x: 60, z: 560 }, village: { x: 270, z: -250 }, peak: { x: 800, z: -600 }, fort: { x: -330, z: 470 },
-    // roads with fixed elevations [x, z, y]: the terrain is cut and filled along them
-    roads: [
-      { w: 5, b: 40, pts: [[60, 760, 1.5], [60, 560, 1.5], [55, 420, 2], [10, 250, 8], [-20, 80, 16], [-10, -60, 26], [60, -140, 40], [160, -200, 58], [230, -240, 70], [300, -255, 74], [380, -245, 76]] },
-      { w: 5, b: 30, pts: [[60, 490, 1.5], [-60, 488, 1.5], [-170, 484, 2.2], [-230, 476, 8]] },
-      // footpath up to the fortress ruins
-      { w: 2.5, b: 20, foot: true, pts: [[-230, 476, 8], [-262, 440, 30], [-300, 452, 52], [-288, 492, 74], [-322, 498, 94], [-330, 470, 106]] },
-    ],
-  };
-  // nearest point on the road network → { d, y }
-  function roadNear(x, z, roads) {
-    let bd = 1e9, by = 0;
-    let bb = 40, bw = 5;
-    for (const R of roads) for (let i = 0, r = R.pts; i < r.length - 1; i++) {
-      const a = r[i], b = r[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
-      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
-      const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(x - px, z - pz);
-      if (d - R.w < bd - bw) { bd = d; by = a[2] + (b[2] - a[2]) * t; bb = R.b; bw = R.w; }
-    }
-    return { d: bd, y: by, b: bb, w: bw };
-  }
-  VZ.heightS = (x, z) => {
-    const ss = VZ.ss, fbm = VZ.fbm, S = VZ.SH;
-    const d = Math.abs(x - S.riverX(z));
-    const v = ss(30, 520, d);
-    let h = Math.pow(v, 1.3) * 230 * (0.55 + 0.7 * fbm(x / 380 + 3, z / 380 - 7, 4)) + v * 26 * (fbm(x / 90, z / 90, 3) - 0.5);
-    // the valley climbs gently to the north
-    h += ss(500, -900, z) * 55;
-    // Berd: flat town floor
-    const bd = Math.hypot(x - S.berd.x, (z - S.berd.z) * 0.8);
-    h = VZ.lerp(h, 1.2 + 2 * (fbm(x / 60, z / 60, 2) - 0.5), 1 - ss(230, 420, bd));
-    // Paravakar: a terrace on the hills
-    const vd = Math.hypot(x - S.village.x, z - S.village.z);
-    h = VZ.lerp(h, 74 + 10 * (fbm(x / 70 + 1, z / 70, 2) - 0.5) + (z - S.village.z) * -0.03, 1 - ss(170, 330, vd));
-    // the mountain above Paravakar
-    const pd = Math.hypot(x - S.peak.x, (z - S.peak.z) * 1.2);
-    const peak = 400 * Math.exp(-Math.pow(pd / 470, 2)) * (0.88 + 0.24 * fbm(x / 110, z / 110, 3));
-    h = Math.max(h, h * 0.3 + peak);
-    // fortress hill
-    const fd = Math.hypot(x - S.fort.x, z - S.fort.z);
-    h += 48 * Math.exp(-Math.pow(fd / 75, 2));
-    // cut and fill along the roads
-    const rn = roadNear(x, z, VZ.SH.roads);
-    if (rn.d < rn.b) h = VZ.lerp(h, rn.y, 1 - ss(rn.w, rn.b, rn.d));
-    // distant ranges all around
-    const far = ss(1300, 2700, Math.max(Math.abs(x), Math.abs(z)));
-    if (far > 0) {
-      const rd = 1 - Math.abs(2 * fbm(x / 700 + 8, z / 700 + 2, 4) - 1);
-      h += Math.pow(far, 1.3) * 380 * (0.55 + 0.6 * rd);
-    }
-    // Tavush river channel
-    if (d < 11) h -= 2.4 * (1 - ss(7, 11, d));
-    return h;
-  };
+  VZ.SX = 20000; // Paravakar, see paravakar.js
   VZ.NX = -20000; // Noyemberyan, see noyemberyan.js
-  VZ.height = (x, z) => (x > 12000 ? VZ.heightS(x - VZ.SX, z) : x < -12000 ? VZ.heightN(x - VZ.NX, z) : heightV(x, z));
-  VZ.region = (x) => (x > 12000 ? 1 : x < -12000 ? 2 : 0); // 0 Vanadzor, 1 Shamshadin, 2 Noyemberyan
+  VZ.height = (x, z) => (x > 12000 ? VZ.heightP(x - VZ.SX, z) : x < -12000 ? VZ.heightN(x - VZ.NX, z) : heightV(x, z));
+  VZ.region = (x) => (x > 12000 ? 1 : x < -12000 ? 2 : 0); // 0 Vanadzor, 1 Paravakar, 2 Noyemberyan
   VZ.inShamshadin = (x) => x > 12000;
 
   // bridges: filled in by world.js — [{x0,x1,z0,z1}]
   VZ.bridges = [];
   VZ.ground = (x, z) => {
     for (const b of VZ.bridges) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return b.y ?? 0.1;
-    const h = VZ.height(x, z), LK = VZ.PV.lake;
-    // the reservoir: ice in winter, chest-deep water otherwise
-    if (h < LK.y && Math.abs(x - LK.x) < 70 && Math.hypot(x - LK.x, z - LK.z) < 62) return VZ.lakeIce ? LK.y + 0.03 : Math.max(h, LK.y - 1);
+    const h = VZ.height(x, z);
+    if (x > 12000) return Math.max(h, VZ.PAR.ice(x - VZ.SX, z)); // the frozen reservoir of Paravakar
     return Math.max(h, -1.05);
   };
 

@@ -324,7 +324,7 @@
       const L = (v) => Math.pow(v, 2.2);
       for (const { tg, tn, dirtZone, cx } of terrains) {
         const tp = tg.attributes.position, tnorm = tg.attributes.normal, tcol = tg.attributes.color.array;
-        const forestLine = cx ? 0.75 : 0; // Shamshadin: greener, lusher slopes
+        const forestLine = cx ? 0.75 : 0; // the far regions: greener, lusher slopes
         for (let i = 0; i < tp.count; i++) {
           const x = tp.getX(i), y = tp.getY(i), z = tp.getZ(i), n = tn[i], ny = tnorm.getY(i);
           const steep = ss(0.9, 0.68, ny);
@@ -854,8 +854,7 @@
         if (x > -440 && x < -350 && Math.abs(z + 200) < 16) return false;
         if (Math.abs(x + 578) < 18 && Math.abs(z) < 34) return false; // petrol sellers
         if (x > 435 && x < 740 && z > -110 && z < 160) return false;
-        if (Math.hypot(x - 560, (z + 600) * 0.9) < 360 || VZ.nearPVRoad(x, z, 14)) return false; // Paravakar
-        if (Math.abs(x) < 375 && z > -312 && z < 200) return false;
+                if (Math.abs(x) < 375 && z > -312 && z < 200) return false;
         if (Math.abs(x) < 12) return false;
         return true;
       };
@@ -882,8 +881,7 @@
       const y = VZ.height(x, z);
       if (y < 14 || y > 560) continue;
       if (fbm(x / 160, z / 160, 3) < 0.42 + ss(380, 560, y) * 0.3) continue;
-      if (Math.hypot(x - 560, (z + 600) * 0.9) < 330 || VZ.nearPVRoad(x, z, 6) || Math.hypot(x - 900, z + 990) < 30) continue;
-      const sl = Math.abs(VZ.height(x + 6, z) - VZ.height(x - 6, z)) + Math.abs(VZ.height(x, z + 6) - VZ.height(x, z - 6));
+            const sl = Math.abs(VZ.height(x + 6, z) - VZ.height(x - 6, z)) + Math.abs(VZ.height(x, z + 6) - VZ.height(x, z - 6));
       if (sl > 14) continue;
       conifer(x, z, R(0.9, 1.6), y);
     }
@@ -934,524 +932,35 @@
       W.walks.push([A, B]);
     }
 
-    /* ================= PARAVAKAR: a hill village north-east of the city ================= */
     W.map.trails = [];
+    /* instanced village parts, used by paravakar.js and noyemberyan.js */
+    inst('picket', box(1, 1, 1), col('#5e4632'));
+    inst('woodpile', box(1, 1, 1), col('#6a4a2e'));
+    inst('vPicket', box(1, 1, 1), lam({ map: T.sidewalk, color: '#cdc6ba', bump: 1.8 })); // dry-stone yard walls
+    inst('vGate', box(1, 1, 1), lam({ color: '#ffffff', roughness: 0.5, metalness: 0.4 }));
+    inst('vHay', new THREE.LatheGeometry([[0.92, 0], [1, 0.18], [0.95, 0.42], [0.74, 0.68], [0.4, 0.9], [0, 1]].map(([r, y]) => new THREE.Vector2(r, y)), 12), lam({ color: '#b89a52', roughness: 1 }));
+    inst('vWood', box(1, 1, 1), col('#6a4a2e'));
+    inst('vShed', box(1, 1, 1), col('#7a6a58'));
+    inst('vShedRoof', box(1, 1, 1), col('#5a5a58'));
+    inst('vBalc', box(1, 1, 1), col('#8a6a48'));
+    inst('vVine', box(1, 1, 1), W.seasonal.crown);
+    inst('vPole', new THREE.CylinderGeometry(0.11, 0.14, 1, 6).translate(0, 0.5, 0), col('#4a3a2c'));
+    inst('vSheep', box(1, 1, 1), col('#e6e0d2'));
+    inst('vKhach', box(1, 1, 1), lam({ map: T.tuff, color: '#b09080', bump: 1.4 }));
+
+    W.regions = [{ cx: 0, cz: 0, name: 'Vanadzor' }]; // 1 Paravakar and 2 Noyemberyan add themselves
     {
-      const H = VZ.height, PV = VZ.PV, V = PV.village;
-      const minH = (x, z, w, d) => Math.min(H(x - w / 2, z - d / 2), H(x + w / 2, z - d / 2), H(x - w / 2, z + d / 2), H(x + w / 2, z + d / 2), H(x, z));
-      const slopeAt = (x, z) => Math.abs(H(x + 5, z) - H(x - 5, z)) + Math.abs(H(x, z + 5) - H(x, z - 5));
-      const segD = (x, z, a, b) => {
-        const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
-        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
-        return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
-      };
-      const lanes = [
-        [[560, -600], [548, -660], [530, -730], [512, -770]],
-        [[560, -600], [500, -615], [440, -640]],
-        [[598, -618], [612, -560], [640, -505]],
-        [[500, -615], [520, -690], [600, -705], [660, -690]],
-        [[640, -640], [650, -720]],
-      ];
-      const footpath = [[690, -650], [760, -625], [810, -660], [770, -720], [840, -760], [905, -735], [930, -810], [860, -850], [820, -900], [880, -950], [900, -990]];
-      const near = (x, z, pad) => {
-        for (const R of PV.roads) for (let i = 0; i < R.pts.length - 1; i++) if (segD(x, z, R.pts[i], R.pts[i + 1]) < R.w + pad) return true;
-        for (const l of lanes) for (let i = 0; i < l.length - 1; i++) if (segD(x, z, l[i], l[i + 1]) < 2 + pad) return true;
-        return false;
-      };
-
-      /* roads and lanes draped on the terrain */
-      const dirtMat = lam({ map: T.ground, color: '#806a50', roughness: 0.95, bump: 1.4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      W.seasonal.dirtV = dirtMat;
-      const asphV = lam({ map: T.asphalt, roughness: 1, roughnessMap: asphMat.roughnessMap, bump: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      function drape(pts, w, mat, foot, lift = 0.1) {
-        const P = [];
-        for (let i = 0; i < pts.length - 1; i++) {
-          const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3));
-          for (let k = 0; k < n; k++) P.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
-        }
-        P.push(pts[pts.length - 1].slice(0, 2));
-        const pos = [], uv = [], idx = [];
-        let len = 0;
-        for (let i = 0; i < P.length; i++) {
-          const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
-          let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-          if (i > 0) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
-          for (const s of [-1, 1]) {
-            const x = P[i][0] - dz * s * w / 2, z = P[i][1] + dx * s * w / 2;
-            pos.push(x, H(x, z) + lift, z); uv.push(s < 0 ? 0 : 1, len / (foot ? 4 : 16));
-          }
-          if (i > 0) { const v = i * 2; idx.push(v - 2, v, v - 1, v - 1, v, v + 1); }
-        }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        g.setIndex(idx); g.computeVertexNormals();
-        const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m);
-        W.map.trails.push({ pts: pts.map((p) => [p[0], p[1]]), w, foot });
-      }
-      drape(PV.roads[0].pts, 7, asphV, false);
-      lanes.forEach((l) => drape(l, 4, dirtMat, true));
-      drape(footpath, 2.2, dirtMat, true, 0.3);
-
-      /* instanced village parts */
-      inst('vPicket', box(1, 1, 1), lam({ map: T.sidewalk, color: '#cdc6ba', bump: 1.8 })); // dry-stone yard walls
-      inst('vGate', box(1, 1, 1), lam({ color: '#ffffff', roughness: 0.5, metalness: 0.4 }));
-      inst('vHay', new THREE.LatheGeometry([[0.92, 0], [1, 0.18], [0.95, 0.42], [0.74, 0.68], [0.4, 0.9], [0, 1]].map(([r, y]) => new THREE.Vector2(r, y)), 12), lam({ color: '#b89a52', roughness: 1 }));
-      inst('vWood', box(1, 1, 1), col('#6a4a2e'));
-      inst('vShed', box(1, 1, 1), col('#7a6a58'));
-      inst('vShedRoof', box(1, 1, 1), col('#5a5a58'));
-      inst('vBalc', box(1, 1, 1), col('#8a6a48'));
-      inst('vVine', box(1, 1, 1), W.seasonal.crown);
-      inst('vPole', new THREE.CylinderGeometry(0.11, 0.14, 1, 6).translate(0, 0.5, 0), col('#4a3a2c'));
-      inst('vSheep', box(1, 1, 1), col('#e6e0d2'));
-      inst('vKhach', box(1, 1, 1), lam({ map: T.tuff, color: '#b09080', bump: 1.4 }));
-      const STONE = ['#c9b8a2', '#b8a894', '#d8cdb8', '#a8988a', '#e6dccb', '#c4a088', '#9a8e84'];
-      const ROOF = ['#8a8e90', '#7a4a32', '#9a9a96', '#6a5040', '#a05a3a', '#5a6a5a', '#b8b8b0'];
-      const GATE = ['#2f5a8a', '#3a6a3a', '#8a2a20', '#2a2a2a', '#5a7a8a'];
-      const taken = [];
-      const free = (x, z, r) => taken.every(([tx, tz, tr]) => Math.hypot(tx - x, tz - z) > r + tr);
-      const reserve = (x, z, r) => taken.push([x, z, r]);
-
-      /* a village house with its yard: veranda, gate, garden, vine, shed, woodpile, haystack */
-      function house(x, z, o = {}) {
-        if (!o.force && (near(x, z, 8) || slopeAt(x, z) > 6 || !free(x, z, 11) || Math.hypot(x - PV.lake.x, z - PV.lake.z) < 84)) return null;
-        const w = o.w || R(7.5, 10.5), d = o.d || R(7, 9), two = o.two ?? VZ.rng() < 0.45, h = two ? 6.2 : 3.4, y = minH(x, z, w, d) - 0.1;
-        reserve(x, z, 12);
-        put('houseBody', x, y - 0.6 + (h + 0.6) / 2, z, 0, w, h + 0.6, d, o.wall || pick(STONE));
-        put('houseRoof', x, y + h, z, 0, w + 1.2, R(1.8, 2.8), d + 1.2, o.roof || pick(ROOF));
-        collider(x, z, w / 2, d / 2); mapB(x, z, w, d, '#b8aa94');
-        // chimney + stove smoke
-        put('vShedRoof', x + w * 0.25, y + h + 1.1, z - d * 0.2, 0, 0.5, 1.6, 0.5);
-        W.emitters.push({ x: x + w * 0.25, y: y + h + 2, z: z - d * 0.2, rate: R(0.4, 0.8), size: 2.6, life: 7, acc: 0 });
-        // wooden veranda on the upper floor, or a porch
-        if (two && VZ.rng() < 0.7) {
-          put('vBalc', x, y + 3.15, z + d / 2 + 0.75, 0, w * 0.85, 0.16, 1.5);
-          put('vBalc', x, y + 3.75, z + d / 2 + 1.45, 0, w * 0.85, 0.9, 0.07);
-          for (const s of [-1, 1]) put('post', x + s * w * 0.4, y, z + d / 2 + 1.4, 0, 1.2, 3.15, 1.2);
-        } else put('canopy', x, y + 2.5, z + d / 2 + 0.8, 0, w * 0.3, 1, 1);
-        if (o.yard === false) return { x, z, w, d, y, h };
-        // yard fence with a painted metal gate on the street side
-        const fw = w + R(10, 16), fd = d + R(10, 16), fz = z + R(1.5, 3), gc = o.gate || pick(GATE);
-        for (let k = -fw / 2; k <= fw / 2; k += 1.7) for (const s of [-1, 1]) {
-          if (s > 0 && Math.abs(k) < 2) continue;
-          const px = x + k, pz = fz + s * fd / 2; put('vPicket', px, H(px, pz) + 0.3, pz, 0, 1.76, 1.3, 0.4);
-        }
-        for (let k = -fd / 2; k <= fd / 2; k += 1.7) for (const s of [-1, 1]) { const px = x + s * fw / 2, pz = fz + k; put('vPicket', px, H(px, pz) + 0.3, pz, 0, 0.4, 1.3, 1.76); }
-        const gy = H(x, fz + fd / 2);
-        put('vGate', x - 0.95, gy + 0.9, fz + fd / 2, 0, 1.8, 1.8, 0.08, gc); put('vGate', x + 0.95, gy + 0.9, fz + fd / 2, 0, 1.8, 1.8, 0.08, gc);
-        put('post', x - 1.95, gy, fz + fd / 2, 0, 1.6, 2.1, 1.6); put('post', x + 1.95, gy, fz + fd / 2, 0, 1.6, 2.1, 1.6);
-        // fruit trees in the garden behind the house
-        for (let t = 0; t < RI(2, 5); t++) { const tx = x + R(-fw / 2 + 1.5, fw / 2 - 1.5), tz = fz - fd / 2 + R(1.5, Math.max(2, fd / 2 - d / 2 - 1)); tree(tx, tz, R(0.7, 1), H(tx, tz)); }
-        // grapevine pergola by the house
-        if (VZ.rng() < 0.6) {
-          const vx = x - w / 2 - 2.2, vz = z + d / 2 + 1, vy = H(vx, vz);
-          for (const [a, b] of [[-1.3, -1.8], [1.3, -1.8], [-1.3, 1.8], [1.3, 1.8]]) put('post', vx + a, vy, vz + b, 0, 1, 2.3, 1);
-          put('vVine', vx, vy + 2.4, vz, 0, 3.2, 0.35, 4.2, '#4f6a32');
-        }
-        // shed, woodpile, haystack
-        if (VZ.rng() < 0.7) { const sx = x + fw / 2 - 2.5, sz = fz - fd / 2 + 2.5, sy = H(sx, sz); put('vShed', sx, sy + 1.1, sz, 0, 3.2, 2.2, 3); put('vShedRoof', sx, sy + 2.3, sz, 0, 3.6, 0.15, 3.4); }
-        if (VZ.rng() < 0.75) { const wx = x + w / 2 + 1, wz = z + R(-1, 1); put('vWood', wx, H(wx, wz) + 0.55, wz, 0, 0.9, 1.1, 2.6); }
-        if (VZ.rng() < 0.5) { const hx = x - fw / 2 + 2, hz = fz - fd / 2 + 2; put('vHay', hx, H(hx, hz), hz, 0, 1.7, 3.2, 1.7); }
-        return { x, z, w, d, y, h, fz, fd };
-      }
-
-      /* the village centre: church, school, club, shop, spring, war memorial */
-      // church of the village: a small single-nave stone church
-      {
-        const cx = 510, cz = -575, cy = minH(cx, cz, 9, 16) - 0.2, st = lam({ map: T.tuff, color: '#cbb49a', bump: 1.3 });
-        add(new THREE.Mesh(texBox(9, 7, 16), st), cx, cy + 3.5, cz); collider(cx, cz, 4.5, 8);
-        const pr = new THREE.CylinderGeometry(1, 1, 16.6, 3); pr.rotateX(PI / 2);
-        const rf = new THREE.Mesh(pr, col('#6a5a50')); rf.rotation.z = PI; rf.scale.set(9.8 / 1.732, 2.6 / 1.5, 1);
-        add(rf, cx, cy + 7 + 0.5 * (2.6 / 1.5) - 0.2, cz);
-        add(new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 3.6, 8), st), cx, cy + 10.2, cz - 2);
-        add(new THREE.Mesh(new THREE.ConeGeometry(2.7, 3.4, 8), col('#6a5a50')), cx, cy + 13.7, cz - 2);
-        add(new THREE.Mesh(box(0.2, 1.6, 0.2), col('#d9c070')), cx, cy + 16.2, cz - 2);
-        add(new THREE.Mesh(box(0.9, 0.2, 0.2), col('#d9c070')), cx, cy + 16.5, cz - 2);
-        add(new THREE.Mesh(box(1.6, 2.8, 0.2), col('#3a2418')), cx, cy + 1.4, cz + 8.05);
-        mapB(cx, cz, 9, 16, '#c08a6a'); reserve(cx, cz, 16);
-        // churchyard khachkars
-        for (let i = 0; i < 5; i++) { const kx = cx - 7 + i * 3.5, kz = cz + 12, ky = H(kx, kz); put('vKhach', kx, ky + 1, kz, 0, 1, 2, 0.3); }
-        W.poi.vchurch = { x: cx, z: cz + 11 };
-      }
-      // school (two storeys, tuff)
-      {
-        const sx = 615, sz = -565, sy = minH(sx, sz, 34, 12) - 0.3;
-        apartment(sx, sz, 34, 12, 2, 'tuff', { y: sy, noPipes: true });
-        sign('ՊԱՌԱՎԱՔԱՐԻ ՄԻՋՆԱԿԱՐԳ ԴՊՐՈՑ', '#efe2c8', '#2a4a8a', 14, 1.1, sx, sy + 5.3, sz + 6.07, 0, 1024, 80);
-        reserve(sx, sz, 22);
-        for (let i = 0; i < 6; i++) tree(sx - 15 + i * 6, sz + 11, 1.1, H(sx - 15 + i * 6, sz + 11));
-        // school yard: football goals
-        const gz = sz + 26, gy = H(sx, gz);
-        for (const s of [-1, 1]) { put('post', sx + s * 14, gy, gz - 1.5, 0, 1.2, 2.2, 1.2); put('post', sx + s * 14, gy, gz + 1.5, 0, 1.2, 2.2, 1.2); put('xbar', sx + s * 14, gy + 2.2, gz, PI / 2, 2, 1, 1); }
-        W.poi.vschool = { x: sx, z: sz + 9 };
-      }
-      // village club and the shop on the little square
-      {
-        const qx = 578, qz = -600, qy = H(qx, qz);
-        const g = new THREE.PlaneGeometry(30, 22); const uv = g.attributes.uv;
-        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 7.5, uv.getY(i) * 5.5);
-        g.rotateX(-PI / 2); add(new THREE.Mesh(g, pavMat), qx + 4, qy + 0.14, qz - 2, false);
-        reserve(qx + 4, qz - 2, 16);
-        const ky = minH(596, -618, 8, 6) - 0.2;
-        add(new THREE.Mesh(texBox(8, 3.4, 6, 2), col('#e0d8c0')), 596, ky + 1.7, -618); collider(596, -618, 4, 3);
-        add(new THREE.Mesh(box(8.6, 0.25, 6.6), concrete), 596, ky + 3.5, -618);
-        sign('ԽԱՆՈՒԹ', '#3a6a3a', '#fff4d0', 3.2, 0.8, 596, ky + 2.7, -614.95, 0, 256, 80);
-        put('door', 596, ky + 1.1, -614.93);
-        mapB(596, -618, 8, 6, '#9ab89a');
-        const cy2 = minH(566, -623, 16, 9) - 0.2;
-        add(new THREE.Mesh(texBox(16, 5, 9, 3), tuffMat), 566, cy2 + 2.5, -623); collider(566, -623, 8, 4.5);
-        add(new THREE.Mesh(box(16.6, 0.4, 9.6), roofMat), 566, cy2 + 5.2, -623);
-        for (const s of [-1, 1]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 4.6, 8), col('#d9c6b0')), 566 + s * 3, cy2 + 2.3, -618.2);
-        sign('ԱԿՈՒՄԲ', '#b6553a', '#f6ead8', 5, 0.8, 566, cy2 + 4.3, -618.44, 0, 512, 80);
-        mapB(566, -623, 16, 9, '#c08a6a');
-        // spring (pulpulak) with a stone trough
-        const px = 584, pz = -588, py = H(px, pz);
-        add(new THREE.Mesh(texBox(0.8, 1.3, 0.8, 1), tuffMat), px, py + 0.65, pz);
-        add(new THREE.Mesh(texBox(2.6, 0.5, 1, 1), tuffMat), px, py + 0.25, pz + 0.9);
-        collider(px, pz + 0.4, 1.3, 1);
-        W.poi.vspring = { x: px, z: pz + 2.6 };
-        // war memorial: obelisk with a star
-        const mx = 560, mz = -585, my = H(mx, mz);
-        add(new THREE.Mesh(box(3.4, 0.5, 3.4), col('#8a847a')), mx, my + 0.25, mz);
-        add(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.75, 7, 4).rotateY(PI / 4), col('#d8d4cc')), mx, my + 4, mz);
-        add(new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), lam({ color: '#c02a20', roughness: 0.4, metalness: 0.3 })), mx, my + 7.8, mz);
-        collider(mx, mz, 1.7, 1.7);
-        W.poi.vmemorial = { x: mx, z: mz + 3 };
-        // old men on the bench by the shop
-        W.benchMen = [[588, -612.5], [590, -612.5]].map(([x, z]) => ({ x, z, y: H(x, z) }));
-        put('bench', 589, H(589, -611.6) + 0.22, -611.6);
-        const sy2 = H(520, -520);
-        sign(['ՊԱՌԱՎԱՔԱՐ', 'Paravakar'], '#e8e0d0', '#1d3a7a', 3.4, 1.2, 523, sy2 + 2.4, -520, -PI / 3, 512, 160);
-        put('post', 523.6, sy2, -519.4, 0, 1.3, 1.9, 1.3);
-      }
-
-      /* aunt Anahit's house: blue gate, vine, big walnut tree */
-      const ah = house(640, -585, { w: 10, d: 8.5, two: true, wall: '#e8dcc4', roof: '#a05a3a', gate: '#2f6ac8', force: true });
-      W.poi.aunt = { x: 640, z: ah.fz + ah.fd / 2 + 2 };
-      tree(652, -590, 1.8, H(652, -590));
-
-      /* collective farm: barns, a tractor and a truck */
-      {
-        const fx = 700, fz = -560;
-        for (const [bx, bz] of [[fx, fz], [fx + 26, fz + 4]]) {
-          const by = minH(bx, bz, 12, 40) - 0.3;
-          add(new THREE.Mesh(texBox(12, 4.2, 40, 4), lam({ map: T.paving, color: '#d8d0c0', bump: 0.5 })), bx, by + 2.1, bz); collider(bx, bz, 6, 20);
-          const pr = new THREE.CylinderGeometry(1, 1, 40.6, 3); pr.rotateX(PI / 2);
-          const rf = new THREE.Mesh(pr, metalMat); rf.rotation.z = PI; rf.scale.set(13 / 1.732, 2.4 / 1.5, 1);
-          add(rf, bx, by + 4.2 + 0.5 * (2.4 / 1.5) - 0.15, bz);
-          mapB(bx, bz, 12, 40, '#a8a090'); reserve(bx, bz, 24);
-        }
-        const [tg, ta] = vgroup(), red = col('#a83a2a'), blk = col('#1d1d1d');
-        ta(box(1.0, 1.0, 2.4), red, 0, 1.2, 0.3); ta(box(1.2, 1.3, 1.2), col('#3a4a50'), 0, 2.0, -0.6);
-        ta(axle(0.8, 1.9), blk, 0, 0.8, -0.9); ta(axle(0.45, 1.5), blk, 0, 0.45, 1.2);
-        tg.position.set(fx + 13, H(fx + 13, fz - 10), fz - 10); tg.rotation.y = 0.4; scene.add(tg); collider(fx + 13, fz - 10, 1.2, 1.8);
-        const tr = VZ.makeTruck(); tr.position.set(fx + 13, H(fx + 13, fz + 10), fz + 10); tr.rotation.y = PI; scene.add(tr); collider(fx + 13, fz + 10, 1.3, 3.7);
-        for (let i = 0; i < 4; i++) put('vHay', fx + 40 + i * 4, H(fx + 40 + i * 4, fz - 18), fz - 18, 0, 2, 3.6, 2);
-        W.poi.vfarm = { x: fx + 13, z: fz };
-      }
-
-      /* the cemetery on the slope, khachkars among the trees */
-      {
-        const ox = 455, oz = -700;
-        for (let i = 0; i < 26; i++) { const kx = ox + R(-14, 14), kz = oz + R(-10, 10), ky = H(kx, kz); put('vKhach', kx, ky + 0.8, kz, R(-0.2, 0.2), 0.8, 1.6, 0.25); }
-        for (let k = -16; k <= 16; k += 1.7) for (const s of [-1, 1]) { put('vPicket', ox + k, H(ox + k, oz + s * 12) + 0.3, oz + s * 12, 0, 1.76, 1.3, 0.4); put('vPicket', ox + s * 16, H(ox + s * 16, oz + k * 0.75) + 0.3, oz + k * 0.75, 0, 0.4, 1.3, 1.35); }
-        for (let i = 0; i < 6; i++) conifer(ox + R(-14, 14), oz + R(-10, 10), R(0.9, 1.2), H(ox, oz));
-        reserve(ox, oz, 20);
-        W.poi.vcemetery = { x: ox + 18, z: oz };
-      }
-
-      /* houses: the core along the road and lanes, then the outer farmsteads */
-      for (let i = 0; i < 900 && taken.length < 95; i++) {
-        const a = R(0, PI * 2), r = Math.sqrt(VZ.rng()) * 220;
-        house(V.x + Math.cos(a) * r, V.z + Math.sin(a) * r * 0.85);
-      }
-
-      /* electricity poles along the road (no current most of the day) */
-      {
-        const wires = [], pts = PV.roads[0].pts;
-        let prev = null;
-        for (let i = 0; i < pts.length - 1; i++) {
-          const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az);
-          for (let s = 0; s < L; s += 38) {
-            const t = s / L, x = ax + (bx - ax) * t + 6, z = az + (bz - az) * t + 4, y = H(x, z);
-            put('vPole', x, y, z, 0, 1, 8, 1); put('xbar', x, y + 7.6, z, R(-0.2, 0.2) + Math.atan2(bz - az, bx - ax) + PI / 2);
-            if (prev) for (const o of [-0.6, 0.6]) wires.push(prev[0] + o, prev[1] + 7.6, prev[2], x + o, y + 7.6, z);
-            prev = [x, y, z];
-          }
-        }
-        const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
-        scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x1a1a1a })));
-      }
-
-      /* animals: cows near the farm, a flock of sheep on the slope with its shepherd */
-      {
-        const cowM = [col('#5a3a22'), col('#e8e2d6'), col('#2a2420'), col('#8a5a32')];
-        for (let i = 0; i < 8; i++) {
-          const x = R(690, 760), z = R(-620, -585), y = H(x, z);
-          const [g, a] = vgroup(), m = pick(cowM);
-          a(box(0.9, 0.85, 1.9), m, 0, 1.05, 0); a(box(0.5, 0.5, 0.6), m, 0, 1.25, 1.15); a(box(0.36, 0.28, 0.2), col('#d8a8a0'), 0, 1.12, 1.48);
-          for (const [lx, lz] of [[-0.3, -0.7], [0.3, -0.7], [-0.3, 0.7], [0.3, 0.7]]) a(box(0.16, 0.7, 0.16), m, lx, 0.35, lz);
-          g.position.set(x, y, z); g.rotation.y = R(-PI, PI); scene.add(g);
-        }
-        W.flock = { x: 600, z: -770 };
-        for (let i = 0; i < 26; i++) {
-          const x = W.flock.x + R(-14, 14), z = W.flock.z + R(-9, 9), y = H(x, z), ry = R(-PI, PI);
-          put('vSheep', x, y + 0.6, z, ry, 0.6, 0.55, 1.0, pick(['#e6e0d2', '#e6e0d2', '#d8d0c0', '#3a3430']));
-          put('vSheep', x + Math.sin(ry) * 0.6, y + 0.75, z + Math.cos(ry) * 0.6, ry, 0.3, 0.32, 0.35, '#2a2420');
-        }
-        // three strays for the shepherd's task
-        W.strays = [{ x: 700, z: -830 }, { x: 760, z: -700 }, { x: 520, z: -820 }];
-      }
-
-      W.walks.push([[548, -660], [530, -730]], [[500, -615], [445, -638]], [[612, -560], [638, -508]], [[520, -690], [600, -704]], [[560, -605], [640, -640]], [[544, -572], [520, -525]]);
-      W.poi.paravakar = { x: V.x, z: V.z };
-      W.poi.summit = { x: footpath[footpath.length - 1][0] - 2, z: footpath[footpath.length - 1][1] + 4 };
-      // summit: cross and cairn
-      {
-        const [px, pz] = footpath[footpath.length - 1], y = H(px, pz);
-        add(new THREE.Mesh(box(0.25, 5, 0.25), col('#5a5a5a')), px, y + 2.5, pz);
-        add(new THREE.Mesh(box(2.2, 0.25, 0.25), col('#5a5a5a')), px, y + 3.8, pz);
-        for (let i = 0; i < 14; i++) add(new THREE.Mesh(new THREE.DodecahedronGeometry(R(0.25, 0.55), 0), col('#8a8478')), px + R(-1, 1), y + R(0, 0.6), pz + R(-1, 1));
-        put('bench', px - 3, y + 0.22, pz + 2, 0.4);
-        collider(px, pz, 0.5, 0.5);
-      }
-      X.pv = { H, minH, slopeAt, near, free, reserve, house, drape, dirtMat, asphV, ah, footpath };
-      W.pois.push(
-        { name: 'Paravakar', sub: 'Պառավաքար, “the old woman’s stone”: stone houses, vineyards, a church, a school and the kolkhoz farm. About 1,500 people.', ...W.poi.paravakar, r: 70 },
-        { name: 'Village church', sub: 'A small single-nave stone church with khachkars in the yard.', ...W.poi.vchurch, r: 14 },
-        { name: 'Paravakar school', sub: 'Lessons in coats and hats: there is no heating.', ...W.poi.vschool, r: 14 },
-        { name: 'War memorial', sub: 'For the villagers who did not return from the war of 1941–45.', ...W.poi.vmemorial, r: 10 },
-        { name: 'Kolkhoz farm', sub: 'The collective farm, half abandoned since 1991. The tractor still runs.', ...W.poi.vfarm, r: 26 },
-        { name: 'Village cemetery', sub: 'Khachkars and pines on the slope.', ...W.poi.vcemetery, r: 18 },
-        { name: 'The mountain above Paravakar', sub: 'Paravakar, the whole city and the Pambak valley below.', ...W.poi.summit, r: 20 },
-      );
-    }
-
-    /* ================= SHAMSHADIN (Tavush): Berd, the Tavush fortress, Paravakar and its mountain ================= */
-    // A second region far to the east (world x = SX + local x). The geography is compressed and approximate.
-    W.regions = [{ cx: 0, cz: 0, name: 'Vanadzor' }];
-    {
-      const SX = VZ.SX, S = VZ.SH, hS = VZ.heightS;
-      const SM = { bldg: [], trails: [], areas: [] };
-      const X = (x) => SX + x;
-      buildTerrain(SX, 0, 3000, 300, (x, z) => Math.hypot(x - SX - 60, z - 560) < 320);
-      const minH = (x, z, w, d) => Math.min(hS(x - w / 2, z - d / 2), hS(x + w / 2, z - d / 2), hS(x - w / 2, z + d / 2), hS(x + w / 2, z + d / 2), hS(x, z));
-      const slopeAt = (x, z) => Math.abs(hS(x + 5, z) - hS(x - 5, z)) + Math.abs(hS(x, z + 5) - hS(x, z - 5));
-      let lanes = [];
-      const nearRoad = (x, z, pad) => {
-        for (const R of S.roads) for (let i = 0, r = R.pts; i < r.length - 1; i++) {
-          const a = r[i], b = r[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
-          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
-          if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < R.w + pad) return true;
-        }
-        for (const r of lanes) for (let i = 0; i < r.length - 1; i++) {
-          const a = r[i], b = r[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
-          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
-          if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < 2 + pad) return true;
-        }
-        return false;
-      };
-
-      /* roads follow the (cut and filled) terrain */
-      const dirtMat = lam({ map: T.ground, color: '#806a50', roughness: 0.95, bump: 1.4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      const asphS = lam({ map: T.asphalt, roughness: 1, roughnessMap: asphMat.roughnessMap, bump: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      function trail(pts, w, mat, foot) {
-        const P = [];
-        for (let i = 0; i < pts.length - 1; i++) {
-          const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3));
-          for (let k = 0; k < n; k++) P.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
-        }
-        P.push(pts[pts.length - 1].slice(0, 2));
-        const pos = [], uv = [], idx = [];
-        let len = 0;
-        for (let i = 0; i < P.length; i++) {
-          const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
-          let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-          if (i > 0) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
-          for (const s of [-1, 1]) {
-            const x = P[i][0] - dz * s * w / 2, z = P[i][1] + dx * s * w / 2;
-            pos.push(X(x), hS(x, z) + 0.1, z); uv.push(s < 0 ? 0 : 1, len / (foot ? 4 : 16));
-          }
-          if (i > 0) { const v = i * 2; idx.push(v - 2, v, v - 1, v - 1, v, v + 1); }
-        }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        g.setIndex(idx); g.computeVertexNormals();
-        const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m);
-        SM.trails.push({ pts: pts.map((p) => [p[0], p[1]]), w, foot });
-      }
-      W.seasonal.dirt = dirtMat;
-      S.roads.forEach((R) => trail(R.pts, R.foot ? 2.4 : 7, R.foot ? dirtMat : asphS, R.foot));
-      // village lanes (unpaved)
-
-      /* the Tavush river */
-      {
-        const wp = [], wi = [], wuv = []; let n = 0;
-        for (let z = -1500; z <= 1500; z += 8) {
-          const rx = S.riverX(z), y = Math.min(hS(rx + 13, z), hS(rx - 13, z)) - 1.3;
-          wp.push(X(rx - 9), y, z, X(rx + 9), y, z); wuv.push((rx - 9) / 9, z / 9, (rx + 9) / 9, z / 9);
-          if (n) wi.push(n - 2, n, n - 1, n - 1, n, n + 1);
-          n += 2;
-        }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2));
-        g.setIndex(wi); g.computeVertexNormals();
-        const m = new THREE.Mesh(g, W.seasonal.water); m.material.side = THREE.DoubleSide; m.receiveShadow = true; scene.add(m);
-        for (let z = -900; z < 900; z += R(12, 22)) for (const sd of [-1, 1]) if (VZ.rng() < 0.55) { const x = S.riverX(z) + sd * R(13, 18); tree(X(x), z, R(1.1, 1.5), hS(x, z)); }
-        // bridge on the fortress road
-        const bx = S.riverX(486), by = hS(bx + 14, 486) + 0.25;
-        add(new THREE.Mesh(texBox(26, 0.7, 8, 4), concrete), X(bx), by - 0.35, 486);
-        for (const s of [-1, 1]) { add(new THREE.Mesh(box(26, 0.9, 0.2), col('#6d6a64')), X(bx), by + 0.45, 486 + s * 3.9); W.colliders.push({ minX: X(bx - 13), maxX: X(bx + 13), minZ: 486 + s * 3.9 - 0.1, maxZ: 486 + s * 3.9 + 0.1 }); }
-        VZ.bridges.push({ x0: X(bx - 13), x1: X(bx + 13), z0: 482.2, z1: 489.8, y: by });
-      }
-
-      /* Berd: a small district town on the valley floor */
-      const types = ['khr', 'tuff', 'khr', 'ochre', 'brick'];
-      for (const [x, z, f] of [[36, 720, 4], [84, 700, 5], [36, 650, 4], [84, 640, 4], [84, 450, 5], [36, 420, 4], [84, 385, 4], [140, 690, 5], [140, 430, 4]]) {
-        const y = minH(x, z, 12, 38) - 0.3;
-        apartment(X(x), z, 12, 38, f, pick(types), { y, noMap: true });
-        SM.bldg.push([x, z, 12, 38, '#a99c88']);
-      }
-      // town square, bus station
-      {
-        const g = new THREE.PlaneGeometry(64, 46); const uv = g.attributes.uv;
-        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 16, uv.getY(i) * 11.5);
-        g.rotateX(-PI / 2); add(new THREE.Mesh(g, pavMat), X(104), hS(104, 560) + 0.12, 560, false);
-        SM.areas.push([104, 560, 64, 46, '#d3c8b4']);
-        const y = minH(122, 535, 30, 12) - 0.2;
-        apartment(X(122), 532, 30, 11, 2, 'tuff', { y, noMap: true, noPipes: true });
-        SM.bldg.push([122, 532, 30, 11, '#c08a6a']);
-        sign('ԲԵՐԴ · ԱՎՏՈԿԱՅԱՆ', '#2a2a2a', '#e8d27a', 12, 1.4, X(122), y + 5.4, 537.6, 0, 1024, 96);
-        // shelter
-        const sy = hS(76, 600);
-        add(new THREE.Mesh(box(5, 0.15, 2.2), col('#5a6670')), X(76), sy + 2.5, 600);
-        add(new THREE.Mesh(box(5, 2.4, 0.1), col('#8a9aa4')), X(76), sy + 1.2, 601.05);
-        put('bench', X(76), sy + 0.22, 600.4);
-        sign(['ԻՋԵՎԱՆ · ԴԻԼԻՋԱՆ · ՎԱՆԱՁՈՐ', 'Bus to Vanadzor'], '#f2e6c8', '#2a2a2a', 3.4, 0.8, X(76), sy + 3.0, 598.85, 0, 512, 120);
-        const bus = VZ.makeCar('bus', '#d8b23a', false); bus.position.set(X(84), hS(84, 620), 620); scene.add(bus); collider(X(84), 620, 1.3, 3.7);
-        const uaz = VZ.makeCar('uaz', '#5b7a52', false); uaz.position.set(X(120), hS(120, 575), 575); uaz.rotation.y = PI / 2; scene.add(uaz); collider(X(120), 575, 2.1, 1);
-        W.poi.busS = { x: X(70), z: 600 };
-        for (let z = 400; z <= 760; z += 34) for (const s of [-1, 1]) {
-          const lx = 60 + s * 6, ly = hS(lx, z);
-          put('lampPole', X(lx), ly, z); put('lampArm', X(lx - s), ly + 8, z, PI / 2); put('lampHead', X(lx - s), ly + 7.9, z, PI / 2);
-        }
-        W.poi.berd = { x: X(60), z: 560 };
-      }
-      // private houses with gardens: around Berd and in Paravakar
-      inst('picket', box(1, 1, 1), col('#5e4632'));
-      inst('hay', new THREE.ConeGeometry(1, 1, 8).translate(0, 0.5, 0), col('#b89a52'));
-      inst('woodpile', box(1, 1, 1), col('#6a4a2e'));
-      inst('sandbag', box(1, 1, 1), col('#8a7a5a'));
-      const WALL = ['#ece6d8', '#e0d2b8', '#c99070', '#b8b0a4', '#d8c090', '#f0ece0'];
-      const ROOF = ['#8a8e90', '#7a4a32', '#9a9a96', '#6a5040', '#a05a3a', '#5a6a5a'];
-      const houses = [];
-      function house(x, z, opt = {}) {
-        if (!opt.force) {
-          if (nearRoad(x, z, 7) || Math.abs(x - S.riverX(z)) < 24 || slopeAt(x, z) > 5) return false;
-          for (const [hx, hz] of houses) if (Math.abs(hx - x) < 13 && Math.abs(hz - z) < 13) return false;
-        }
-        const w = opt.w || R(7, 10), d = opt.d || R(7, 9), h = opt.h || (VZ.rng() < 0.4 ? 6 : 3.4), y = minH(x, z, w, d);
-        put('houseBody', X(x), y - 0.6 + (h + 0.6) / 2, z, 0, w, h + 0.6, d, opt.wall || pick(WALL));
-        put('houseRoof', X(x), y + h, z, 0, w + 1, R(2, 3), d + 1, opt.roof || pick(ROOF));
-        collider(X(x), z, w / 2, d / 2); SM.bldg.push([x, z, w, d, '#b8aa94']);
-        houses.push([x, z]);
-        W.emitters.push({ x: X(x + w * 0.25), y: y + h + 1.6, z, rate: R(0.4, 0.8), size: 2.6, life: 7, acc: 0 });
-        put('chimney', X(x + w * 0.25), y + h, z, 0, 1, 2.1, 1);
-        // garden fence and yard
-        if (opt.fence !== false && VZ.rng() < 0.75) {
-          const fw = w + R(8, 14), fd = d + R(8, 14), fz = z + R(1, 3);
-          for (let k = -fw / 2; k <= fw / 2; k += 2) for (const s of [-1, 1]) { if (s > 0 && Math.abs(k) < 1.8) continue; const px = x + k, pz = fz + s * fd / 2; put('picket', X(px), hS(px, pz) + 0.55, pz, 0, 2, 1.1, 0.08); }
-          for (let k = -fd / 2; k <= fd / 2; k += 2) for (const s of [-1, 1]) { const px = x + s * fw / 2, pz = fz + k; put('picket', X(px), hS(px, pz) + 0.55, pz, 0, 0.08, 1.1, 2); }
-          for (let t = 0; t < RI(1, 4); t++) { const tx = x + R(-fw / 2 + 1, fw / 2 - 1), tz = fz + R(d / 2 + 1, fd / 2 - 1); tree(X(tx), tz, R(0.8, 1.1), hS(tx, tz)); }
-          if (VZ.rng() < 0.45) { const hx = x - fw / 2 + 2, hz = fz - fd / 2 + 2; put('hay', X(hx), hS(hx, hz), hz, 0, 1.6, 3, 1.6); }
-          if (VZ.rng() < 0.6) { const wx = x + w / 2 + 1, wz = z; put('woodpile', X(wx), hS(wx, wz) + 0.6, wz, 0, 0.9, 1.2, 3); }
-        }
-        return { x, z, w, d, y, h };
-      }
-      for (let i = 0; i < 260 && houses.length < 70; i++) {
-        const x = R(-40, 320), z = R(360, 800);
-        if (Math.abs(x - 60) < 40 && z > 370 && z < 770) continue;
-        if (x > 60 && x < 160 && Math.abs(z - 560) < 50) continue;
-        if (Math.abs(x - 140) < 14 && (Math.abs(z - 690) < 24 || Math.abs(z - 430) < 24)) continue;
-        house(x, z);
-      }
-
-      /* the Tavush fortress ruins on the hill west of Berd */
-      {
-        const f = S.fort, tuffR = lam({ map: T.tuff, color: '#b8a090', bump: 1.6 });
-        const N = 9, rad = 24;
-        for (let i = 0; i < N; i++) {
-          const a0 = (i / N) * PI * 2, a1 = ((i + 1) / N) * PI * 2;
-          const x0 = f.x + Math.cos(a0) * rad, z0 = f.z + Math.sin(a0) * rad * 0.8, x1 = f.x + Math.cos(a1) * rad, z1 = f.z + Math.sin(a1) * rad * 0.8;
-          const tx = f.x + Math.cos(a0) * rad, tz = f.z + Math.sin(a0) * rad * 0.8, th = R(5, 10);
-          if (i % 3 !== 2) { const tw = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, th, 12), tuffR); add(tw, X(tx), hS(tx, tz) + th / 2 - 1, tz); collider(X(tx), tz, 2.8, 2.8); }
-          if (i === 4) continue; // the gate gap
-          const L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, wh = R(2, 5.5);
-          const wall = new THREE.Mesh(texBox(L * R(0.55, 0.95), wh, 1.8, 3), tuffR);
-          wall.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
-          add(wall, X(mx), hS(mx, mz) + wh / 2 - 0.8, mz);
-          collider(X(mx), mz, Math.abs(x1 - x0) / 2 + 0.6, Math.abs(z1 - z0) / 2 + 0.6);
-        }
-        for (let i = 0; i < 26; i++) { const a = R(0, PI * 2), r2 = R(0, rad + 6), x = f.x + Math.cos(a) * r2, z = f.z + Math.sin(a) * r2; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(R(0.3, 0.8), 0), tuffR); add(st, X(x), hS(x, z) + 0.2, z); }
-        SM.bldg.push([f.x, f.z, 50, 40, '#c08a6a']);
-        W.poi.fort = { x: X(f.x + 18), z: f.z + 14 };
-      }
-
-      /* forests: oak, beech and hornbeam on the slopes, some pine higher up */
-      for (let i = 0; i < 12000; i++) {
-        const x = R(-1600, 1800), z = R(-1600, 1500), y = hS(x, z);
-        if (y < 12 || y > 640) continue;
-        if (Math.hypot(x - S.village.x, z - S.village.z) < 230 || Math.hypot(x - S.berd.x, (z - S.berd.z) * 0.8) < 300) continue;
-        if (Math.hypot(x - S.fort.x, z - S.fort.z) < 40 || Math.hypot(x - S.peak.x, z - S.peak.z) < 40) continue;
-        if (fbm(x / 140 + 4, z / 140, 3) < 0.36 || nearRoad(x, z, 4) || slopeAt(x, z) > 16) continue;
-        if (y > 420 || VZ.rng() < 0.15) conifer(X(x), z, R(1, 1.6), y);
-        else tree(X(x), z, R(1.6, 2.4), y);
-      }
-
-      /* a bus stop in Vanadzor (station square) for the trip to Shamshadin */
+      /* a bus stop in Vanadzor (station square) for the trip to Paravakar */
       {
         const bx = 64, bz = 150;
         add(new THREE.Mesh(box(5, 0.15, 2.2), col('#5a6670')), bx, 2.55, bz);
         add(new THREE.Mesh(box(5, 2.4, 0.1), col('#8a9aa4')), bx, 1.25, bz - 1.05);
         put('bench', bx, 0.27, bz - 0.4, PI);
-        sign(['ԻՋԵՎԱՆ · ԲԵՐԴ', 'Bus to Shamshadin'], '#f2e6c8', '#2a2a2a', 3.4, 0.8, bx, 3.05, bz + 1.15, 0, 512, 120);
+        sign(['ՊԱՌԱՎԱՔԱՐ', 'PARAVAKAR'], '#f2e6c8', '#2a2a2a', 3.4, 0.8, bx, 3.05, bz + 1.15, 0, 512, 120);
         W.poi.busV = { x: bx, z: bz + 4 };
       }
 
-      W.pois.push(
-        { name: 'Berd', sub: 'Centre of the Shamshadin district. The name means “fortress”.', ...W.poi.berd, r: 60 },
-        { name: 'Bus station', sub: 'Buses to Ijevan, Dilijan and Vanadzor, when there is fuel.', ...W.poi.busS, r: 14 },
-        { name: 'Tavush fortress', sub: 'Ruins of a 10th-century fortress above Berd.', ...W.poi.fort, r: 30 },
-        { name: 'Tavush river', sub: 'It runs south through Berd.', x: X(S.riverX(300)), z: 300, r: 22 },
-        { name: 'Bus to Berd', bus: true, sub: 'Buses to Ijevan and Berd.', ...W.poi.busV, r: 10 },
-      );
-
-      VZ.buildExtras(ctx(), 'sh', { SX, S, hS, minH, slopeAt, house, SM, nearRoad, trail, dirtMat, PX: X });
-
-      /* map of the region (800 px over 1600 m, centred on the area of interest) */
-      {
-        const MX = 250, MZ = 0, Sz = 800, sc = Sz / 1600;
-        const [c, g] = VZ.cv(Sz, Sz);
-        const P = (v, o) => (v - o + 800) * sc;
-        g.fillStyle = '#ddd6c6'; g.fillRect(0, 0, Sz, Sz);
-        for (let px = 0; px < Sz; px += 4) for (let py = 0; py < Sz; py += 4) {
-          const h = hS(px / sc - 800 + MX, py / sc - 800 + MZ);
-          g.fillStyle = `rgba(70,100,55,${Math.min(0.6, 0.08 + h / 600)})`; g.fillRect(px, py, 4, 4);
-        }
-        for (const [x, z, w, d, cc] of SM.areas) { g.fillStyle = cc; g.fillRect(P(x - w / 2, MX), P(z - d / 2, MZ), w * sc, d * sc); }
-        g.strokeStyle = '#7d9fb0'; g.lineWidth = 18 * sc; g.beginPath();
-        for (let z = -800; z <= 800; z += 8) g[z === -800 ? 'moveTo' : 'lineTo'](P(S.riverX(z), MX), P(z, MZ));
-        g.stroke();
-        for (const t of SM.trails) {
-          g.strokeStyle = t.foot ? '#8a6a4a' : '#ffffff'; g.lineWidth = t.foot ? 1.5 : (t.w + 3) * sc; g.setLineDash(t.foot ? [4, 3] : []);
-          g.beginPath(); t.pts.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](P(x, MX), P(z, MZ))); g.stroke();
-        }
-        g.setLineDash([]);
-        for (const [x, z, w, d, cc] of SM.bldg) { g.fillStyle = cc; g.fillRect(P(x - w / 2, MX), P(z - d / 2, MZ), Math.max(1.5, w * sc), Math.max(1.5, d * sc)); }
-        g.fillStyle = '#5a4a3a'; g.beginPath(); g.moveTo(P(S.peak.x, MX), P(S.peak.z, MZ) - 6); g.lineTo(P(S.peak.x, MX) + 6, P(S.peak.z, MZ) + 5); g.lineTo(P(S.peak.x, MX) - 6, P(S.peak.z, MZ) + 5); g.fill();
-        W.regions.push({ cx: SX + MX, cz: MZ, name: 'Shamshadin', map: c, scale: sc });
-      }
+      W.pois.push({ name: 'Bus to Paravakar', bus: true, sub: 'Buses to Berd and Paravakar.', ...W.poi.busV, r: 10 });
     }
 
     VZ.buildExtras(ctx(), 'city', {});
@@ -1473,6 +982,7 @@
 
     VZ.placeLife(W, scene, IL, collider);
     VZ.buildNoy(ctx());
+    VZ.buildPar(ctx());
     W.stops = [{ p: W.poi.busV, to: 1 }, { p: W.poi.busVN, to: 2 }, { p: W.poi.busS, to: 0 }, { p: W.poi.busN, to: 0 }]; // where the buses go
     flush();
     for (const m of IL.ao.meshes || []) { m.renderOrder = 2; m.receiveShadow = false; }
@@ -1502,7 +1012,7 @@
     {
       const S = 800, sc = S / 1600;
       const [c, g] = VZ.cv(S, S);
-      const MX = 160, MZ = -250;
+      const MX = 0, MZ = -60;
       const PX = (v) => (v - MX + 800) * sc, PZ = (v) => (v - MZ + 800) * sc;
       g.fillStyle = '#ddd6c6'; g.fillRect(0, 0, S, S);
       for (let px = 0; px < S; px += 4) for (let py = 0; py < S; py += 4) {
@@ -1513,7 +1023,7 @@
       g.strokeStyle = '#7d9fb0'; g.lineWidth = 26 * sc; g.beginPath();
       for (let x = -800; x <= 1000; x += 8) { const fn = x === -800 ? 'moveTo' : 'lineTo'; g[fn](PX(x), PZ(riverZ(x))); }
       g.stroke();
-      g.fillStyle = '#7d9fb0'; g.beginPath(); g.arc(PX(VZ.PV.lake.x), PZ(VZ.PV.lake.z), 57 * sc, 0, 7); g.fill();
+      g.fillStyle = '#7d9fb0';
       if (W.poi.pond) { g.beginPath(); g.ellipse(PX(W.poi.pond.x), PZ(W.poi.pond.z - 13.5), 24 * sc, 10.5 * sc, 0, 0, 7); g.fill(); }
       g.strokeStyle = '#555'; g.setLineDash([4, 3]); g.lineWidth = 2; g.beginPath(); g.moveTo(0, PZ(205)); g.lineTo(S, PZ(205)); g.stroke(); g.setLineDash([]);
       for (const pass of [0, 1]) for (const [x1, z1, x2, z2, w] of W.map.roads) {

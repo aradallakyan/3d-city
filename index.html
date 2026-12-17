@@ -9,11 +9,11 @@
 <meta name="theme-color" content="#0d0c0b">
 <link rel="manifest" href="manifest.json">
 <title>Vanadzor '93</title>
-<meta name="claude:search" content="A 3D open-world game set in an Armenian industrial city in the winter of 1993, built with three.js. Walk or drive a Soviet-era car through snowy streets of panel apartment blocks, a church, a market, a railway station and a chemical plant while the power is on only two hours a day. Errands include bread lines, firewood, kerosene, medicine for grandmother, petrol and meeting a cousin off the train, plus hidden cassette tapes to find. Street names and landmarks follow the real map: Hayk Square, Tigran Mets Avenue, the Russian church by the station, the hospital, the earthquake domiks and an unfinished block with its crane. Thirty-six story tasks, including a timed drive to the hospital, the hill village of Paravakar with its reservoir, vineyards and border post, and a bus trip to Shamshadin (Berd, the Tavush fortress, Varagavan and the monastery of Nor Varagavank) and another to Noyemberyan, built 1:1 from the map. Realistic lighting with soft shadows, bloom, light shafts, fires at night, day-night cycle and a minimap.">
+<meta name="claude:search" content="A 3D open-world game set in an Armenian industrial city in the winter of 1993, built with three.js. Walk or drive a Soviet-era car through snowy streets of panel apartment blocks, a church, a market, a railway station and a chemical plant while the power is on only two hours a day. Errands include bread lines, firewood, kerosene, medicine for grandmother, petrol and meeting a cousin off the train, plus hidden cassette tapes to find. Street names and landmarks follow the real map: Hayk Square, Tigran Mets Avenue, the Russian church by the station, the hospital, the earthquake domiks and an unfinished block with its crane. Thirty-three story tasks, including a timed drive to the hospital, a bus trip to the border village of Paravakar and another to the town of Noyemberyan, both built 1:1 from the map. Realistic lighting with soft shadows, bloom, light shafts, fires at night, day-night cycle and a minimap.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;600;700;800&family=PT+Sans:wght@400;700&family=Rubik+Mono+One&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=22">
 </head>
 <body>
 <div id="stage">
@@ -21,7 +21,7 @@
 
 <div id="hud">
   <section id="quest">
-    <small id="qstep">Task 1 of 36</small>
+    <small id="qstep">Task 1 of 33</small>
     <h2 id="qtitle">The bread line</h2>
     <p id="qdesc"></p>
     <ul id="inv"></ul>
@@ -54,7 +54,7 @@
   <div id="keys" data-t>WASD move · Drag mouse look · L lock mouse · Esc free/pause · E use / car · M map · V view · T fast time · O season · P graphics · N sound · G հայերեն</div>
 </div>
 
-<div id="bigmap"><div id="maptabs"><button data-t>Vanadzor</button><button data-t>Shamshadin</button><button data-t>Noyemberyan</button></div><canvas id="bigc" width="640" height="640"></canvas><div id="mapbtn"><button id="mzGo" data-t hidden>Go by bus</button><button id="mzIn" data-ta aria-label="Zoom in">+</button><button id="mzOut" data-ta aria-label="Zoom out">&minus;</button><button id="mzMe" data-t>Find me</button><button id="mzClear" data-t>Clear marks</button><button id="mzClose" data-t>Close</button></div><p id="mapcap">Vanadzor, 1993</p></div>
+<div id="bigmap"><div id="maptabs"><button data-t>Vanadzor</button><button data-t>Paravakar</button><button data-t>Noyemberyan</button></div><canvas id="bigc" width="640" height="640"></canvas><div id="mapbtn"><button id="mzGo" data-t hidden>Go by bus</button><button id="mzIn" data-ta aria-label="Zoom in">+</button><button id="mzOut" data-ta aria-label="Zoom out">&minus;</button><button id="mzMe" data-t>Find me</button><button id="mzClear" data-t>Clear marks</button><button id="mzClose" data-t>Close</button></div><div id="mapbtn2"><button id="mzNote" data-t>Note here</button><button id="mzTap" data-t>Tap adds: mark</button><button id="mzCopy" data-t>Copy notes</button></div><div id="notesbox" hidden><textarea id="notesout" readonly spellcheck="false"></textarea><p id="notesmsg"></p><div><button id="notesDel" data-t>Delete all notes</button><button id="notesClose" data-t>Close</button></div></div><p id="mapcap">Vanadzor, 1993</p></div>
 
 <div id="title">
   <div class="card">
@@ -112,25 +112,28 @@
   <button id="tJump" class="foot" data-t>Jump</button>
   <button id="tGas" class="drive"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12 4l9 11h-5.5v5h-7v-5H3z"/></svg><span data-t>Forward</span></button>
   <button id="tBrake" class="drive"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12 20l9-11h-5.5V4h-7v5H3z"/></svg><span data-t>Reverse</span></button>
+  <button id="tHand" class="drive" data-ta aria-label="Handbrake"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6.2"/><path d="M4.6 5.5a10 10 0 0 0 0 13M19.4 5.5a10 10 0 0 1 0 13" stroke-linecap="round"/><path d="M12 8.6v4.2M12 15v.4" stroke-linecap="round" stroke-width="2.4"/></svg></button>
   <button id="tHorn" class="drive" data-ta aria-label="Horn"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   <button id="tRadio" class="drive" data-ta aria-label="Car radio"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M9 18.2V5.5L20 3v12.8a3 3 0 1 1-2-2.8V7.4l-7 1.6v9.2a3 3 0 1 1-2-2.8z"/></svg></button>
 </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/util.js?v=11"></script>
-<script src="js/screen.js?v=11"></script>
-<script src="js/i18n.js?v=11"></script>
-<script src="js/fx.js?v=11"></script>
-<script src="js/models.js?v=11"></script>
-<script src="js/nature.js?v=11"></script>
-<script src="js/buildings.js?v=11"></script>
-<script src="js/playground.js?v=11"></script>
-<script src="js/extras.js?v=11"></script>
-<script src="js/noy-data.js?v=11"></script>
-<script src="js/noyemberyan.js?v=11"></script>
-<script src="js/world.js?v=11"></script>
-<script src="js/radio.js?v=11"></script>
-<script src="js/game.js?v=11"></script>
+<script src="js/util.js?v=22"></script>
+<script src="js/screen.js?v=22"></script>
+<script src="js/i18n.js?v=22"></script>
+<script src="js/fx.js?v=22"></script>
+<script src="js/models.js?v=22"></script>
+<script src="js/nature.js?v=22"></script>
+<script src="js/buildings.js?v=22"></script>
+<script src="js/playground.js?v=22"></script>
+<script src="js/extras.js?v=22"></script>
+<script src="js/noy-data.js?v=22"></script>
+<script src="js/par-data.js?v=22"></script>
+<script src="js/paravakar.js?v=22"></script>
+<script src="js/noyemberyan.js?v=22"></script>
+<script src="js/world.js?v=22"></script>
+<script src="js/radio.js?v=22"></script>
+<script src="js/game.js?v=22"></script>
 </body>
 </html>
