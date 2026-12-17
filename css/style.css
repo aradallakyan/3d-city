@@ -160,6 +160,12 @@ html.small #mapbtn button { min-height: 40px !important; }
 #opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 #opts button { padding: 6px 10px; font-size: 14px; line-height: 1.2; background: rgba(255, 255, 255, 0.09); border: 1px solid var(--line); }
 #opts button:hover { background: rgba(255, 255, 255, 0.16); }
+#camopts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+#camopts div { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 3px; background: rgba(255, 255, 255, 0.04); }
+#camopts span { text-align: center; font-size: 13px; line-height: 1.2; }
+#camopts button { padding: 6px 8px; font-size: 14px; line-height: 1.2; background: rgba(255, 255, 255, 0.09); border: 1px solid var(--line); }
+#camopts div button { font-size: 20px; font-weight: 700; padding: 2px 0; min-height: 34px; }
+html.touch #camopts { grid-column: 1 / -1; } html.touch #camopts div button { min-height: 42px; } html.touch #camopts > button { min-height: 44px; }
 #touch, .tctl { display: none; }
 #pause { overflow: auto; }
 
@@ -222,6 +228,7 @@ html.touch #touch.on { display: block; position: absolute; inset: 0; height: aut
 #touch button { --s: 64px; --r: 18px; --b: 18px; right: calc(var(--sr) + var(--r) * var(--k)); bottom: calc(var(--sb) + var(--b) * var(--k)); width: calc(var(--s) * var(--k)); height: calc(var(--s) * var(--k)); min-height: 0; padding: 0; display: grid; place-items: center; align-content: center; border-radius: 50%; border: 2px solid rgba(243, 235, 221, 0.4); background: rgba(30, 24, 21, 0.66); color: #fff; font-size: 12px; line-height: 1.1; }
 #touch button.down { background: var(--lamp); color: var(--ink); }
 #touch #tMenu { --s: 44px; right: calc(var(--sr) + 10px); top: calc(var(--st) + 10px); bottom: auto; width: 44px; height: 44px; border-radius: 8px; border-width: 1px; }
+#touch #tZin, #touch #tZout { right: calc(var(--sr) + 10px); bottom: auto; width: 44px; height: 40px; border-radius: 8px; border-width: 1px; font-size: 24px; font-weight: 700; line-height: 1; top: calc(var(--st) + 62px); } #touch #tZout { top: calc(var(--st) + 108px); }
 #touch #tE { --s: 80px; } #tE b { font-size: 24px; line-height: 1; } #tE span { font-size: 12px; margin-top: 3px; }
 #touch #tE.lit { background: var(--tuff); border-color: var(--lamp); box-shadow: 0 0 16px rgba(255, 207, 107, 0.55); }
 #touch #tJump { --s: 66px; --r: 112px; --b: 14px; }

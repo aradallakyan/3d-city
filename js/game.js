@@ -311,7 +311,11 @@
   let season = 'winter';
   let tod = 16.4, dayN = 1, fast = false, power = false;
   let started = false, paused = false, firstPerson = false;
-  let yaw = 0.3, pitch = 0.35, camDist = 7, lastMouse = -9;
+  let yaw = 0.3, pitch = 0.35, camDist = 7, lastMouse = -9, zoomDir = 0;
+  /* camera settings the player can change in the menu; kept between sessions */
+  const CAM0 = { tilt: 0.22, fov: 60, sens: 1, follow: true }, CAM = { ...CAM0 }, CAMKEY = 'vanadzor93-cam', ZMIN = 2.5, ZMAX = 40;
+  try { const s = JSON.parse(localStorage.getItem(CAMKEY)); if (s) { for (const k in CAM0) if (typeof s[k] === typeof CAM0[k]) CAM[k] = s[k]; if (isFinite(s.dist)) camDist = Math.min(ZMAX, Math.max(ZMIN, s.dist)); } } catch (e) { /* defaults */ }
+  const saveCam = () => { try { localStorage.setItem(CAMKEY, JSON.stringify({ ...CAM, dist: Math.round(camDist * 10) / 10 })); } catch (e) { /* storage off */ } };
   const inv = { bread: 0, wood: 0, kero: 0, water: 0, med: 0, socks: 0, petrol: 0, flour: 0, persimmon: 0, lavash: 0, aid: 0, parcel: 0, honey: 0, books: 0, letters: 0, flags: 0, flowers: 0, jam: 0 };
   const ITEMS = { bread: 'Bread', wood: 'Firewood', kero: 'Kerosene', water: 'Water canister', med: 'Medicine', socks: 'Wool socks', petrol: 'Petrol', flour: 'Sack of flour', persimmon: 'Persimmons', lavash: 'Warm lavash', aid: 'Aid box', parcel: 'Parcel for Berd', honey: 'Jar of honey', books: 'Box of books', letters: 'Letters delivered', flags: 'Flags', flowers: 'Carnations', jam: 'Jar of fig jam' };
   let tapesGot = [];
@@ -806,8 +810,8 @@
   const cvs = renderer.domElement;
   let dragging = false, lockedOnce = false;
   function look(dx, dy) {
-    yaw -= dx * 0.0026;
-    pitch = clamp(pitch + dy * 0.0022, firstPerson ? -1.2 : -0.25, firstPerson ? 1.2 : 1.25);
+    yaw -= dx * 0.0026 * CAM.sens;
+    pitch = clamp(pitch + dy * 0.0022 * CAM.sens, firstPerson ? -1.2 : -0.25, firstPerson ? 1.2 : 1.25);
     lastMouse = clock.elapsedTime;
   }
   // Mouse stays free: hold the left button and drag to look. L captures it, Esc frees it.
@@ -824,7 +828,7 @@
     else if (dragging && (e.buttons & 1)) look(e.movementX * 1.4, e.movementY * 1.4);
     else if (dragging) { dragging = false; cvs.classList.remove('dragging'); }
   });
-  cvs.addEventListener('wheel', (e) => { camDist = clamp(camDist + Math.sign(e.deltaY) * 0.8, 3, 16); e.preventDefault(); }, { passive: false });
+  cvs.addEventListener('wheel', (e) => { camDist = clamp(camDist * (e.deltaY > 0 ? 1.1 : 1 / 1.1), ZMIN, ZMAX); saveCam(); e.preventDefault(); }, { passive: false });
   let unlockedAt = -9;
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement === cvs) { lockedOnce = true; toast('Mouse captured', 'Press Esc or L to free the mouse', 2500); }
@@ -871,7 +875,7 @@
         if (t.identifier === jid) { if (wheeling) wheelTo(x, y); else stickTo(x, y); }
         else if (p) { if (eyes.size === 1 && started && !paused) look((x - p[0]) * 2.2, (y - p[1]) * 2.2); p[0] = x; p[1] = y; }
       }
-      if (eyes.size === 2) { const [m, n] = [...eyes.values()], d = Math.hypot(m[0] - n[0], m[1] - n[1]); if (pinch) camDist = clamp((camDist * pinch) / d, 3, 16); pinch = d; }
+      if (eyes.size === 2) { const [m, n] = [...eyes.values()], d = Math.hypot(m[0] - n[0], m[1] - n[1]); if (pinch) camDist = clamp((camDist * pinch) / d, ZMIN, ZMAX); pinch = d; }
     }, { passive: true });
     const lift = (e) => { for (const t of e.changedTouches) { if (t.identifier === jid) stickHome(); eyes.delete(t.identifier); pinch = 0; } };
     addEventListener('touchend', lift); addEventListener('touchcancel', lift);
@@ -882,6 +886,7 @@
     };
     hold('tE', () => action()); hold('tJump', () => { touchJump = true; }, () => { touchJump = false; });
     hold('tGas', () => { keys.KeyW = true; }, () => { keys.KeyW = false; }); hold('tBrake', () => { keys.KeyS = true; }, () => { keys.KeyS = false; });
+    hold('tZin', () => { zoomDir = -1; }, () => { zoomDir = 0; saveCam(); }); hold('tZout', () => { zoomDir = 1; }, () => { zoomDir = 0; saveCam(); });
     hold('tHorn', () => honk()); hold('tHand', () => { keys.Space = true; }, () => { keys.Space = false; });
     const tap = (id, f) => $(id).addEventListener('click', (e) => { e.stopPropagation(); f(); });
     tap('tRadio', () => { if (P.inCar) radioUI(!$('radio').classList.contains('show')); });
@@ -910,7 +915,21 @@
   ];
   if (VZ.screen.canFull) { OPTS.push([() => (VZ.screen.isFull() ? 'Leave full screen' : 'Full screen'), () => (VZ.screen.isFull() ? VZ.screen.leave() : VZ.screen.full())]); for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => paintOpts()); }
   const optB = OPTS.map(([, f]) => { const b = document.createElement('button'); b.addEventListener('click', () => { f(); paintOpts(); }); $('opts').append(b); return b; });
-  function paintOpts() { OPTS.forEach(([l], i) => { optB[i].textContent = VZ.t(l()); }); }
+  const CAMROWS = [ // label, less, more
+    [() => ['Camera distance: {0} m', camDist.toFixed(1)], () => { camDist = clamp(camDist / 1.15, ZMIN, ZMAX); }, () => { camDist = clamp(camDist * 1.15, ZMIN, ZMAX); }],
+    [() => ['Camera height in the car: {0}°', Math.round((CAM.tilt * 180) / PI)], () => { CAM.tilt = clamp(CAM.tilt - 0.05, 0.05, 1.1); }, () => { CAM.tilt = clamp(CAM.tilt + 0.05, 0.05, 1.1); }],
+    [() => ['Field of view: {0}°', CAM.fov], () => { CAM.fov = clamp(CAM.fov - 5, 40, 90); }, () => { CAM.fov = clamp(CAM.fov + 5, 40, 90); }],
+    [() => ['Look speed: {0}%', Math.round(CAM.sens * 100)], () => { CAM.sens = clamp(Math.round((CAM.sens - 0.1) * 10) / 10, 0.3, 3); }, () => { CAM.sens = clamp(Math.round((CAM.sens + 0.1) * 10) / 10, 0.3, 3); }],
+  ];
+  const camL = CAMROWS.map(([, less, more]) => {
+    const row = document.createElement('div'), a = document.createElement('button'), l = document.createElement('span'), b = document.createElement('button');
+    a.textContent = '−'; b.textContent = '+'; row.append(a, l, b); $('camopts').append(row);
+    a.addEventListener('click', () => { less(); saveCam(); paintOpts(); }); b.addEventListener('click', () => { more(); saveCam(); paintOpts(); }); return l;
+  });
+  const camB = [[() => (CAM.follow ? 'Car camera: follows the car' : 'Car camera: free'), () => { CAM.follow = !CAM.follow; }], [() => 'Reset camera', () => { Object.assign(CAM, CAM0); camDist = 7; }]].map(([l, f]) => {
+    const b = document.createElement('button'); b.addEventListener('click', () => { f(); saveCam(); paintOpts(); }); $('camopts').append(b); return [b, l];
+  });
+  function paintOpts() { OPTS.forEach(([l], i) => { optB[i].textContent = VZ.t(l()); }); CAMROWS.forEach(([l], i) => { camL[i].textContent = VZ.t(l()); }); camB.forEach(([b, l]) => { b.textContent = VZ.t(l()); }); }
 
   function togglePause(force) {
     if (!started) return;
@@ -1604,11 +1623,11 @@
     }
     if (P.inCar) {
       tgt.set(C.x, car.position.y + 1.7, C.z);
-      if (clock.elapsedTime - lastMouse > 1.6) {
+      if (CAM.follow && clock.elapsedTime - lastMouse > 1.6) {
         // follows where the car is going, not where its nose points, so a slide can be seen; a little behind, like a tail
         const drift = C.v > 4 ? clamp(Math.atan2(C.lat || 0, C.v), -0.5, 0.5) * 0.6 : 0;
         yaw = angLerp(yaw, C.h + drift + PI, Math.min(1, dt * (1.2 + Math.min(2, Math.abs(C.v) * 0.14))));
-        pitch = lerp(pitch, 0.22, dt * 2);
+        pitch = lerp(pitch, CAM.tilt, dt * 2);
       }
     } else tgt.set(P.x, P.y + 1.6, P.z);
     if (firstPerson && !P.inCar) {
@@ -1618,8 +1637,9 @@
       P.face = yaw + PI;
       return;
     }
-    const rush = P.inCar ? Math.min(1, Math.abs(C.v) / 26) : 0, fov = 60 + rush * 11; // speed is felt: the view widens and drops back
+    const rush = P.inCar ? Math.min(1, Math.abs(C.v) / 26) : 0, fov = CAM.fov + rush * 11; // speed is felt: the view widens and drops back
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
+    if (zoomDir) camDist = clamp(camDist * Math.exp(zoomDir * dt * 0.8), ZMIN, ZMAX);
     const dist = P.inCar ? camDist + 3 + rush * 1.6 : camDist;
     dirV.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     ray.set(tgt, dirV); ray.far = dist;

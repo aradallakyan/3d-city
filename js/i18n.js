@@ -251,6 +251,8 @@
     'Paravakar reservoir': 'Պառավաքարի ջրամբար', 'The water that feeds the vineyards and orchards in summer. In January it is frozen from shore to shore.': 'Ջուրը, որ ամռանը սնում է խաղողի և մրգատու այգիները։ Հունվարին այն ափից ափ սառած է։',
     'Note here': 'Նշում այստեղ', 'Tap adds: mark': 'Հպումը դնում է՝ նշիչ', 'Tap adds: note': 'Հպումը դնում է՝ նշում', 'Copy notes': 'Պատճենել նշումները', 'Delete all notes': 'Ջնջել բոլոր նշումները',
     'Note {0}': 'Նշում {0}', 'x {0} · z {1}': 'x {0} · z {1}', 'Too many notes': 'Չափազանց շատ նշումներ', 'Delete some first.': 'Նախ ջնջիր մի քանիսը։', 'Copied. Paste it into the chat.': 'Պատճենված է։ Տեղադրիր զրույցի մեջ։', 'Select the text and copy it.': 'Ընտրիր տեքստը և պատճենիր։',
+    'Camera distance: {0} m': 'Տեսախցիկի հեռավորությունը՝ {0} մ', 'Camera height in the car: {0}°': 'Տեսախցիկի բարձրությունը մեքենայում՝ {0}°', 'Field of view: {0}°': 'Տեսադաշտ՝ {0}°', 'Look speed: {0}%': 'Հայացքի արագություն՝ {0}%',
+    'Car camera: follows the car': 'Մեքենայի տեսախցիկ՝ հետևում է', 'Car camera: free': 'Մեքենայի տեսախցիկ՝ ազատ', 'Reset camera': 'Վերականգնել տեսախցիկը', 'Zoom in': 'Մոտեցնել', 'Zoom out': 'Հեռացնել',
     'Menu': 'Ընտրացանկ', 'Forward': 'Առաջ', 'Reverse': 'Հետ', 'Horn': 'Ազդանշան', 'Car radio': 'Մեքենայի ռադիո', 'Get out': 'Իջնել', 'Use': 'Գործել', 'Press On/Off': 'Սեղմիր Միաց./Անջ.',
     'First-person view': 'Տեսք՝ աչքերից', 'Third-person view': 'Տեսք՝ թիկունքից', 'Full screen': 'Ամբողջ էկրան', 'Erase the saved game? Press again': 'Ջնջե՞լ պահված խաղը։ Նորից սեղմիր',
     'Lowered automatically ({0} fps). Choose it in the menu.': 'Ինքնաբերաբար իջեցվեց ({0} կադր/վ)։ Կարող ես փոխել ընտրացանկում։',
