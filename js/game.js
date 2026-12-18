@@ -440,7 +440,7 @@
       const s = JSON.parse(localStorage.getItem(SAVE) || 'null');
       if (!s) return false;
       const key = s.qk === 'free' && !(s.v >= 2) ? 'nbus' : (['bus', 'parcel', 'fort', 'monastery', 'back'].includes(s.qk) ? 'nbus' : s.qk) || OLD_KEYS[s.qi | 0] || 'bread'; // games finished before Noyemberyan was added go on to it; older saves stored a position in the (shorter) task list
-      qi = Math.max(0, QUESTS.findIndex((q) => q.k === key)); Object.assign(inv, s.inv || {}); tapesGot = s.tapesGot || []; marks = (s.marks || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXMARK * 2); season = ['winter', 'spring', 'summer', 'autumn'].includes(s.season) ? s.season : 'winter'; tod = s.tod ?? tod; fuel = s.fuel ?? fuel; startR = s.rg === 2 ? 2 : 1;
+      qi = Math.max(0, QUESTS.findIndex((q) => q.k === key)); Object.assign(inv, s.inv || {}); tapesGot = s.tapesGot || []; marks = (wipeMarks ? [] : s.marks || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXMARK * 2); season = ['winter', 'spring', 'summer', 'autumn'].includes(s.season) ? s.season : 'winter'; tod = s.tod ?? tod; fuel = s.fuel ?? fuel; startR = s.rg === 2 ? 2 : 1;
       return true;
     } catch (e) { return false; }
   }
@@ -1027,11 +1027,16 @@
   let notes = [], tapMode = 'mark', mapLayer = 'full'; const NOTES = 'vanadzor93-notes', MAXNOTE = 60;
   try { notes = (JSON.parse(localStorage.getItem(NOTES)) || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXNOTE); } catch (e) { /* none */ }
   const saveNotes = () => { try { localStorage.setItem(NOTES, JSON.stringify(notes)); } catch (e) { /* storage off */ } };
+  let wipeMarks = false; try { if (!localStorage.getItem('vanadzor93-wipe1')) { wipeMarks = true; notes = []; saveNotes(); localStorage.setItem('vanadzor93-wipe1', '1'); } } catch (e) { /* storage off */ } // asked for once: the old notes and map marks are cleared
   // a road under a tap: the nearest piece of road in the map data, in the region's own coordinates
   const roadNear = (rg, x, z) => { let best = null; (rg.roads || []).forEach((r, i) => { for (let j = 0; j + 1 < r.pts.length; j++) { const [a, b] = [r.pts[j], r.pts[j + 1]], ex = b[0] - a[0], ez = b[1] - a[1], L2 = ex * ex + ez * ez; if (L2 < 0.5) continue; const t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / L2, 0, 1), px = a[0] + ex * t, pz = a[1] + ez * t, d = Math.hypot(x - px, z - pz); if (!best || d < best.d) best = { i, r, d, px, pz, ux: ex / Math.sqrt(L2), uz: ez / Math.sqrt(L2) }; } }); return best; };
   const compass = (ux, uz) => Math.round(((Math.atan2(ux, -uz) * 180) / Math.PI + 360) % 360); // 0 = north, 90 = east
   const roadInfo = (rg, m) => { const r = rg.roads && rg.roads[m.road]; if (!r) return ''; const n = roadNear({ roads: [r] }, m.x - rg.cx, m.z - rg.cz);
-    return ' | ROAD #' + m.road + ' class ' + r.k + (r.name ? ' "' + r.name + '"' : '') + ' width ' + r.w + ' m ' + (r.paved ? 'asphalt' : 'dirt') + ' | nearest point x=' + Math.round(n.px) + ' z=' + Math.round(n.pz) + ' heading ' + compass(n.ux, n.uz) + '/' + compass(-n.ux, -n.uz) + ' deg | points ' + r.pts.map((p) => Math.round(p[0]) + ',' + Math.round(p[1])).join(' '); };
+    return ' | ROAD #' + m.road + ' class ' + r.k + (r.name ? ' "' + r.name + '"' : '') + ' width ' + r.w + ' m ' + (r.paved ? 'asphalt' : 'dirt') + ' | nearest point x=' + Math.round(n.px) + ' z=' + Math.round(n.pz) + ' heading ' + compass(n.ux, n.uz) + '/' + compass(-n.ux, -n.uz) + ' deg | points ' + r.pts.map((p) => Math.round(p[0]) + ',' + Math.round(p[1])).join(' ') + (() => { if (m.x2 == null) return ''; const P = roadPart(r, m.x - rg.cx, m.z - rg.cz, m.x2 - rg.cx, m.z2 - rg.cz); if (!P) return ''; const a = P.pts[0], b = P.pts[P.pts.length - 1], hy = (p) => Math.round(VZ.ground(rg.cx + p[0], rg.cz + p[1]) * 10) / 10; return ' | PART ONLY from x=' + Math.round(a[0]) + ' z=' + Math.round(a[1]) + ' to x=' + Math.round(b[0]) + ' z=' + Math.round(b[1]) + ' length ' + Math.round(P.len) + ' m, height ' + hy(a) + ' -> ' + hy(b) + ' m, straight heading ' + compass(b[0] - a[0], b[1] - a[1]) + ' deg | part points ' + P.pts.map((p) => Math.round(p[0]) + ',' + Math.round(p[1])).join(' '); })(); };
+  const roadPart = (r, ax, az, bx, bz) => { const at = (x, z) => { let b = null; for (let j = 0; j + 1 < r.pts.length; j++) { const p = r.pts[j], q = r.pts[j + 1], ex = q[0] - p[0], ez = q[1] - p[1], L2 = ex * ex + ez * ez; if (L2 < 0.01) continue; const t = clamp(((x - p[0]) * ex + (z - p[1]) * ez) / L2, 0, 1), px = p[0] + ex * t, pz = p[1] + ez * t, d = Math.hypot(x - px, z - pz); if (!b || d < b.d) b = { d, j, t, p: [px, pz] }; } return b; };
+    let A = at(ax, az), B = at(bx, bz); if (!A || !B) return null; if (B.j + B.t < A.j + A.t) [A, B] = [B, A];
+    const pts = [A.p]; for (let j = A.j + 1; j <= B.j; j++) pts.push(r.pts[j]); pts.push(B.p); let len = 0; for (let j = 1; j < pts.length; j++) len += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]); return { pts, len }; };
+  let partA = null; // the first end of a road part, waiting for the second tap
   const noteLine = (m, i) => { const ri = VZ.region(m.x), rg = W.regions[ri], x = Math.round(m.x - rg.cx), z = Math.round(m.z - rg.cz); return '#' + (i + 1) + ' ' + rg.name + ' x=' + x + ' z=' + z + (ri === 1 && VZ.PAR.info ? ' ' + VZ.PAR.info(m.x - rg.cx, m.z - rg.cz, m.f) : '') + (m.road != null ? roadInfo(rg, m) : ''); };
   const archLine = () => { const A = VZ.PAR.arch && VZ.PAR.arch.get(); return A ? 'ARCH Paravakar x=' + A.x.toFixed(1) + ' z=' + A.z.toFixed(1) + ' road heading ' + compass(Math.sin(A.a), Math.cos(A.a)) + ' deg (a=' + A.a.toFixed(3) + ') posts ' + (A.half * 2).toFixed(1) + ' m apart' + (VZ.PAR.info ? ' ' + VZ.PAR.info(A.x, A.z) : '') : ''; };
   function addNote(wx, wz, f, road) {
@@ -1056,10 +1061,13 @@
     for (; k < noteBeams.length; k++) noteBeams[k].visible = false;
   }
   function drawNotes(g, PX, PZ, r, S) {
-    const here = S ? reg() : mreg(), rg = W.regions[here];
+    const here = S ? reg() : mreg(), rg = W.regions[here], r0 = r;
     g.lineCap = g.lineJoin = 'round';
-    for (const m of notes) { const r = m.road != null && VZ.region(m.x) === here && rg.roads && rg.roads[m.road]; if (!r) continue; // picked roads, drawn over the map
-      g.strokeStyle = '#06232e'; g.lineWidth = S ? 4 : 7; g.beginPath(); r.pts.forEach((p, j) => g[j ? 'lineTo' : 'moveTo'](PX(rg.cx + p[0]), PZ(rg.cz + p[1]))); g.stroke(); g.strokeStyle = '#2fd6ff'; g.lineWidth = S ? 2 : 4; g.stroke(); }
+    for (const m of notes) { const r = m.road != null && VZ.region(m.x) === here && rg.roads && rg.roads[m.road]; if (!r) continue; // picked roads, drawn over the map; a marked part alone in orange
+      const P = m.x2 != null && roadPart(r, m.x - rg.cx, m.z - rg.cz, m.x2 - rg.cx, m.z2 - rg.cz), pts = P ? P.pts : r.pts;
+      g.strokeStyle = P ? '#3a1500' : '#06232e'; g.lineWidth = S ? 4 : P ? 9 : 7; g.beginPath(); pts.forEach((p, j) => g[j ? 'lineTo' : 'moveTo'](PX(rg.cx + p[0]), PZ(rg.cz + p[1]))); g.stroke(); g.strokeStyle = P ? '#ff9a1f' : '#2fd6ff'; g.lineWidth = S ? 2 : P ? 5 : 4; g.stroke();
+      if (P && !S) { const e = pts[pts.length - 1] === undefined ? null : [m.x2, m.z2]; g.fillStyle = '#ff9a1f'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(PX(e[0]), PZ(e[1]), r0 * 0.8, 0, 7); g.fill(); g.stroke(); } }
+    if (partA && VZ.region(partA.x) === here) { g.fillStyle = '#ff9a1f'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(PX(partA.x), PZ(partA.z), r0, 0, 7); g.fill(); g.stroke(); }
     const A = here === 1 && VZ.PAR.arch && VZ.PAR.arch.get(); // the arch: a white bar across the road
     if (A) { const rx = -Math.cos(A.a), rz = Math.sin(A.a), e = A.half + 0.3, p = [PX(rg.cx + A.x - rx * e), PZ(rg.cz + A.z - rz * e), PX(rg.cx + A.x + rx * e), PZ(rg.cz + A.z + rz * e)], k = Math.max(1, (S ? 4 : 9) / Math.hypot(p[2] - p[0], p[3] - p[1])), mx = (p[0] + p[2]) / 2, my = (p[1] + p[3]) / 2;
       g.strokeStyle = '#111'; g.lineWidth = S ? 4 : 6; g.beginPath(); g.moveTo(mx + (p[0] - mx) * k, my + (p[1] - my) * k); g.lineTo(mx + (p[2] - mx) * k, my + (p[3] - my) * k); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = S ? 2 : 3; g.stroke(); }
@@ -1075,6 +1083,17 @@
     const n = roadNear(rg, wx - rg.cx, wz - rg.cz); if (!n || n.d > 40) { toast('No road here', 'Tap closer to a road.'); return; }
     addNote(wx, wz, null, n.i); toast(['Road {0}', n.i], ['class {0} · width {1} m · Copy notes sends it', n.r.k, n.r.w], 3200); drawBigMap();
   }
+  function pickPart(wx, wz, pick) { // two taps on one road: where the part starts and where it ends
+    const i = notes.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick || (m.x2 != null && Math.hypot(m.x2 - wx, m.z2 - wz) < pick)); if (i >= 0 && !partA) { notes.splice(i, 1); saveNotes(); beep(330, 0.08, 'triangle', 0.1); drawBigMap(); return; }
+    const rg = W.regions[VZ.region(wx)]; if (!rg.roads) { toast('No road data here', 'Roads can be picked in Paravakar and Noyemberyan.'); return; }
+    if (partA && VZ.region(partA.x) !== VZ.region(wx)) partA = null;
+    const n = roadNear(partA ? { roads: [rg.roads[partA.i]] } : rg, wx - rg.cx, wz - rg.cz); if (!n || n.d > (partA ? 120 : 40)) { toast('No road here', 'Tap closer to a road.'); return; }
+    if (!partA) { partA = { i: n.i, x: rg.cx + n.px, z: rg.cz + n.pz }; beep(880, 0.08, 'triangle', 0.12); toast(['Road {0}: start of the part', n.i], 'Now tap where the part ends, on the same road.', 4200); drawBigMap(); return; }
+    const a = partA; partA = null; if (Math.hypot(a.x - rg.cx - n.px, a.z - rg.cz - n.pz) < 2) { toast('Part too short', 'Tap the start again, then the end.'); drawBigMap(); return; }
+    if (notes.length >= MAXNOTE) { toast('Too many notes', 'Delete some first.'); return; }
+    const m = { x: Math.round(a.x * 10) / 10, z: Math.round(a.z * 10) / 10, road: a.i, x2: Math.round((rg.cx + n.px) * 10) / 10, z2: Math.round((rg.cz + n.pz) * 10) / 10 }; notes.push(m); saveNotes(); beep(990, 0.08, 'triangle', 0.12);
+    const P = roadPart(rg.roads[a.i], m.x - rg.cx, m.z - rg.cz, m.x2 - rg.cx, m.z2 - rg.cz); toast(['Road {0}: part marked', a.i], ['{0} m · Copy notes sends it', Math.round(P ? P.len : 0)], 3600); drawBigMap();
+  }
   function putArch(wx, wz) {
     if (VZ.region(wx) !== 1 || !VZ.PAR.arch) { toast('The arch is in Paravakar', 'Open the Paravakar tab.'); return; }
     const rg = W.regions[1], r = VZ.PAR.arch.place(wx - rg.cx, wz - rg.cz); if (!r) return; beep(990, 0.08, 'triangle', 0.12);
@@ -1083,6 +1102,7 @@
   function toggleMark(wx, wz, pick) {
     if (tapMode === 'note') return toggleNote(wx, wz, pick);
     if (tapMode === 'road') return pickRoad(wx, wz, pick);
+    if (tapMode === 'part') return pickPart(wx, wz, pick);
     if (tapMode === 'arch') return putArch(wx, wz);
     const i = marks.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick);
     if (i >= 0) { marks.splice(i, 1); beep(330, 0.08, 'triangle', 0.1); }
@@ -1114,11 +1134,11 @@
     btn('mzMe', () => { if (mreg() !== reg()) showRegion(null); const o = P.inCar ? C : P; MV.cx = o.x; MV.cz = o.z; if (MV.zoom < 2) MV.zoom = 2.5; drawBigMap(); });
     btn('mzClear', () => { marks = marks.filter((m) => VZ.region(m.x) !== mreg()); save(); drawBigMap(); });
     btn('mzClose', toggleMap);
-    const TAPS = { mark: 'Tap adds: mark', note: 'Tap adds: note', road: 'Tap picks: road', arch: 'Tap puts: arch' };
+    const TAPS = { mark: 'Tap adds: mark', note: 'Tap adds: note', road: 'Tap picks: road', part: 'Tap marks: road part', arch: 'Tap puts: arch' };
     const tapText = () => { $('mzTap').textContent = VZ.t(TAPS[tapMode]); $('mzTap').classList.toggle('on', tapMode !== 'mark'); $('mzTurn').hidden = $('viewTurn').hidden = tapMode !== 'arch'; $('viewTap').textContent = VZ.t(TAPS[tapMode]); $('viewTap').classList.toggle('on', tapMode !== 'mark'); };
     btn('mzNote', () => { const o = P.inCar ? C : P; if (mreg() !== reg()) showRegion(null); addNote(o.x, o.z, [-Math.sin(yaw), -Math.cos(yaw)]); drawBigMap(); });
     btn('viewTap', () => $('mzTap').click()); btn('viewTurn', () => $('mzTurn').click());
-    btn('mzTap', () => { const ms = ['mark', 'note', 'road', 'arch']; tapMode = ms[(ms.indexOf(tapMode) + 1) % ms.length]; tapText(); if (tapMode === 'arch' && mreg() !== 1) toast('The arch is in Paravakar', 'Open the Paravakar tab.'); });
+    btn('mzTap', () => { const ms = ['mark', 'note', 'road', 'part', 'arch']; tapMode = ms[(ms.indexOf(tapMode) + 1) % ms.length]; partA = null; tapText(); if (tapMode === 'arch' && mreg() !== 1) toast('The arch is in Paravakar', 'Open the Paravakar tab.'); });
     const LAYERS = { full: 'Map: full', houses: 'Map: houses and roads', roads: 'Map: roads only' }, layerText = () => { $('mzLayer').textContent = VZ.t(LAYERS[mapLayer]); };
     btn('mzLayer', () => { const ls = Object.keys(LAYERS); mapLayer = ls[(ls.indexOf(mapLayer) + 1) % ls.length]; layerText(); if (mapLayer !== 'full' && !W.regions[mreg()].roads) toast('No road data here', 'Roads can be picked in Paravakar and Noyemberyan.'); drawBigMap(); });
     btn('mzTurn', () => { if (VZ.PAR.arch) { VZ.PAR.arch.turn(Math.PI / 12); drawBigMap(); } });
@@ -1920,7 +1940,7 @@
     e.target.value = ''; e.target.blur();
   });
 
-  VZ.debug = { P, fleet, get W() { return W; }, finishWait() { if (busy) busy.t = busy.secs; }, get cousin() { return !!cousin; }, setQuality, get quality() { return quality; }, get resScale() { return resScale; }, get C() { return C; }, get tod() { return tod; }, set tod(v) { tod = v; }, setQuest, get qi() { return qi; }, inv, look(y, p) { yaw = y; pitch = p; }, get fuel() { return fuel; }, set fuel(v) { fuel = v; }, get timer() { return qTimer; }, set timer(v) { qTimer = v; }, QUESTS, act: () => action(), pause: (v) => togglePause(v), get walkers() { return walkers; }, get marks() { return marks; }, MV, season(s) { season = s; applySeason(); }, viewer: (on) => toggleViewer(on), get view() { return viewer; }, notesText: () => notesText(), get notes() { return notes; }, get scene() { return scene; } };
+  VZ.debug = { P, fleet, get W() { return W; }, finishWait() { if (busy) busy.t = busy.secs; }, get cousin() { return !!cousin; }, setQuality, get quality() { return quality; }, get resScale() { return resScale; }, get C() { return C; }, get tod() { return tod; }, set tod(v) { tod = v; }, setQuest, get qi() { return qi; }, inv, look(y, p) { yaw = y; pitch = p; }, get fuel() { return fuel; }, set fuel(v) { fuel = v; }, get timer() { return qTimer; }, set timer(v) { qTimer = v; }, QUESTS, act: () => action(), pause: (v) => togglePause(v), get walkers() { return walkers; }, get marks() { return marks; }, MV, season(s) { season = s; applySeason(); }, viewer: (on) => toggleViewer(on), get view() { return viewer; }, notesText: () => notesText(), tap: (x, z) => toggleMark(x, z, 3), get notes() { return notes; }, get scene() { return scene; } };
 
   /* ---------- language: repaint what is not refreshed on every tick ---------- */
   let startKey = 'Building the city…';

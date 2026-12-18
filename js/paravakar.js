@@ -56,6 +56,13 @@
   // a lattice with the very same triangles as the terrain mesh, so roads and walls sit on it exactly
   const HALF = 2100, N = 320, CELL = (2 * HALF) / N, SEG = 368, OUT = 4200, grid = new Float32Array((N + 1) * (N + 1)).fill(NaN);
   let gridReady = false;
+  /* changes to the ground asked for from the map. line: along a road; over the first `len` metres the ground rises by `rise`,
+     then sinks back over `tail` metres; `side`: how far to each side the change reaches */
+  const LIFTS = [
+    { line: [[-787, -667], [-796, -666], [-808, -665], [-825, -662], [-836, -660], [-846, -660], [-858, -661], [-869, -667], [-885, -679], [-900, -686], [-913, -690], [-920, -699], [-928, -711], [-941, -718], [-960, -720], [-970, -730], [-984, -748], [-991, -762]], len: 30, rise: 4.6, hold: 29, tail: 110, side: 45 }, // road 56: the first half of the marked part climbs at about 15 degrees, the second half keeps its old slope
+  ];
+  const lift = (x, z) => { let add = 0; for (const L of LIFTS) { let best = 1e9, s = 0, run = 0; for (let i = 0; i + 1 < L.line.length; i++) { const p = L.line[i], q = L.line[i + 1], ex = q[0] - p[0], ez = q[1] - p[1], l = Math.hypot(ex, ez), t = clamp(((x - p[0]) * ex + (z - p[1]) * ez) / (l * l), 0, 1), d = Math.hypot(x - p[0] - ex * t, z - p[1] - ez * t); if (d < best) { best = d; s = run + t * l; } run += l; }
+    if (best < L.side) add += L.rise * (s < L.len ? s / L.len : ss(L.len + (L.hold || 0) + L.tail, L.len + (L.hold || 0), s)) * ss(L.side, L.side * 0.25, best); } return add; };
   const fillGrid = () => {
     gridReady = true; const M = N + 1, src = new Float32Array(M * M), tmp = new Float32Array(M * M);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) src[j * M + i] = raw(i * CELL - HALF, j * CELL - HALF);
@@ -64,7 +71,14 @@
       for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) tmp[j * M + i] = (a[j * M + Math.max(0, i - 1)] + 2 * a[j * M + i] + a[j * M + Math.min(N, i + 1)]) / 4;
       for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) a[j * M + i] = (tmp[Math.max(0, j - 1) * M + i] + 2 * tmp[j * M + i] + tmp[Math.min(N, j + 1) * M + i]) / 4;
     }
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const k = j * M + i, w = ss(0, 8, Math.min(i, N - i, j, N - j)); grid[k] = src[k] + (a[k] - src[k]) * w; }
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const k = j * M + i, w = ss(0, 8, Math.min(i, N - i, j, N - j)); grid[k] = src[k] + (a[k] - src[k]) * w + lift(i * CELL - HALF, j * CELL - HALF); }
+    // where the ground was lifted, every house gets a level shelf at its own new height, so it stands on the ground and not on a tall plinth
+    const lineD = (x, z) => { let best = 1e9; for (const L of LIFTS) for (let i = 0; i + 1 < L.line.length; i++) { const p = L.line[i], q = L.line[i + 1], ex = q[0] - p[0], ez = q[1] - p[1], t = clamp(((x - p[0]) * ex + (z - p[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1); best = Math.min(best, Math.hypot(x - p[0] - ex * t, z - p[1] - ez * t)); } return best; };
+    const at = (x, z) => { const u = clamp((x + HALF) / CELL, 0, N - 1e-3), v = clamp((z + HALF) / CELL, 0, N - 1e-3), i = Math.floor(u), j = Math.floor(v), fa = u - i, fb = v - j; return (grid[j * M + i] * (1 - fa) + grid[j * M + i + 1] * fa) * (1 - fb) + (grid[(j + 1) * M + i] * (1 - fa) + grid[(j + 1) * M + i + 1] * fa) * fb; };
+    const shelves = [];
+    for (const b of D.b || []) { const p = pairs(b[2]); if (!p.length) continue; let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= p.length; cz /= p.length; if (lift(cx, cz) < 0.5) continue; let r = 0; for (const q of p) r = Math.max(r, Math.hypot(q[0] - cx, q[1] - cz)); shelves.push({ cx, cz, r: r + 2, y: at(cx, cz) }); }
+    for (const s of shelves) { const R1 = s.r + CELL * 0.75, R2 = s.r + CELL * 2, i0 = Math.max(0, Math.floor((s.cx - R2 + HALF) / CELL)), i1 = Math.min(N, Math.ceil((s.cx + R2 + HALF) / CELL)), j0 = Math.max(0, Math.floor((s.cz - R2 + HALF) / CELL)), j1 = Math.min(N, Math.ceil((s.cz + R2 + HALF) / CELL));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = i * CELL - HALF, z = j * CELL - HALF, d = Math.hypot(x - s.cx, z - s.cz); if (d >= R2) continue; const w = ss(R2, R1, d) * ss(7, 20, lineD(x, z)); if (w > 0) grid[j * M + i] += (s.y - grid[j * M + i]) * w; } } // the road itself keeps its slope
   };
   const node = (i, j) => { if (!gridReady) fillGrid(); return grid[j * (N + 1) + i]; };
   const hP = (VZ.heightP = (x, z) => {
@@ -253,6 +267,8 @@
     const bankM = lam({ map: T.ground, color: '#8a7a62', roughness: 1, bump: 1.4, side: THREE.DoubleSide });
     seasonal.push((wn) => VZ.setLin(bankM.color, wn ? '#d6d9dc' : '#8a7a62'));
     const roads = D.r.map(([k, name, f]) => { const raw = pairs(f).filter((p) => Math.abs(p[0]) < HALF - 20 && Math.abs(p[1]) < HALF - 20); return { k, w: WIDTH[k], name, raw, pts: VZ.smoothLine(raw), paved: k < 2 }; }).filter((r) => r.pts.length > 1);
+    // village lanes that the map calls tracks but are old asphalt: each named by a point in the middle of it
+    for (const [px, pz] of [[-501, -573], [-1044, -978]]) { let best = null; for (const r of roads) for (const q of r.pts) { const d = Math.hypot(q[0] - px, q[1] - pz); if (!best || d < best.d) best = { d, r }; } if (best && best.d < 8) best.r.paved = true; }
     // crossroads: the map's points that more than one road passes through
     const joins = [];
     { const seen = new Map();
@@ -549,6 +565,67 @@
     {
       let top = null;
       for (let x = -BX + 120; x < BX - 120; x += 20) for (let z = -BZ + 120; z < BZ - 120; z += 20) { const d = Math.hypot(x - C0[0], z - C0[1]); if (d < 1150 && d > 300 && !busy(x, z, 4)) { const h = hP(x, z); if (!top || h > top.h) top = { h, x, z }; } }
+      /* the crag of Paravakar, after a photograph taken from the village: a great rounded dome of broken rock in the middle, a sharp spire
+         standing apart on the left, a long jagged ridge on the right, small pinnacles between, and tilted ledges of rock on the grass below.
+         One height grid over the hill: the mesh is made from it and feet stand on it, so the cross on the dome can be reached. */
+      {
+        const vl = Math.hypot(top.x - C0[0], top.z - C0[1]) || 1, nx = (top.x - C0[0]) / vl, nzv = (top.z - C0[1]) / vl, ex = -nzv, ez = nx; // n: away from the village; e: to the right, seen from it
+        const dome = (e, n, ce, cn, re, rn, h) => { const r = Math.hypot((e - ce) / re, (n - cn) / rn); return r >= 1 ? 0 : h * (0.5 * ss(1, 0.5, r) + 0.5 * Math.pow(1 - r * r, 0.7)); }; // cliffs below, a rounded crown
+        const horn = (e, n, ce, cn, re, rn, h, p) => { const r = Math.hypot((e - ce) / re, (n - cn) / rn); return r >= 1 ? 0 : h * Math.pow(1 - r, p); };
+        const ledge = (e, n, ce, cn, len, wid, h, tilt) => { const u = (e - ce) / len, cn2 = cn + (e - ce) * tilt + 9 * (nz(e / 40 + cn, 3) - 0.5); if (Math.abs(u) >= 1) return 0; const v = (n - cn2) / wid; if (Math.abs(v) >= 1) return 0; return h * ss(1, 0.7, Math.abs(u)) * (v < 0 ? ss(-1, -0.75, v) : 1 - v) * ss(0.3, 0.5, nz(e / 17 + cn * 0.3, 5)); }; // a broken band: a face to the village, a back that sinks into the slope
+        const E0 = -255, E1 = 250, N0 = -185, N1 = 90;
+        const crag = (e, n) => {
+          const jag = 0.75 + 0.5 * nz(e / 11 + 40, 2); // the skyline of the ridge goes up and down
+          let H = Math.max(
+            dome(e, n, 0, 0, 92, 64, 94), dome(e, n, -40, -26, 62, 40, 60), dome(e, n, 44, -30, 56, 34, 50), dome(e, n, 2, -52, 52, 22, 30), // the dome, its two shoulders and its foot
+            horn(e, n, -196, -4, 30, 27, 72, 0.7), dome(e, n, -190, 0, 42, 36, 24), // the spire on the left, on its own foot
+            dome(e, n, -124, 8, 40, 28, 22) * jag, horn(e, n, -98, -10, 13, 12, 34, 0.8), horn(e, n, -70, -44, 9, 9, 20, 0.9), // the low crags between, with two teeth
+            dome(e, n, 150, 4, 78, 30, 40) * jag, dome(e, n, 206, -2, 40, 30, 54) * jag, horn(e, n, 104, -10, 15, 14, 34, 0.9), // the ridge on the right, highest at its far end
+            horn(e, n, -22, -84, 10, 9, 26, 0.9), dome(e, n, 40, -80, 46, 13, 16) * jag, // the pinnacle and the cliff band under the dome
+            ledge(e, n, 96, -118, 70, 11, 15, -0.12), ledge(e, n, 140, -152, 62, 10, 12, -0.1), ledge(e, n, -70, -128, 34, 9, 10, 0.08), ledge(e, n, 30, -164, 36, 8, 8, -0.05));
+          if (H <= 0) return 0;
+          const f = nz(e / 8 + 3, n / 8 + 7), f2 = nz(e / 2.6 + 11, n / 2.6 + 2), gully = Math.pow(Math.abs(2 * nz(e / 5 + 20, n / 30) - 1), 0.6); // gullies run down the faces
+          H *= 0.74 + 0.2 * f + 0.16 * gully; const step = 7 + 5 * f; H = lerp(H, (Math.floor(H / step) + 0.5) * step, 0.42 * ss(2, 9, H)) + (f2 - 0.5) * 1.5 * ss(0, 4, H); // broken into tiers and blocks
+          return Math.max(0, H);
+        };
+        const gapR = (x, z) => { let g = 1e9; for (const r of roads) for (let i = 0; i + 1 < r.pts.length; i++) { const p = r.pts[i], q = r.pts[i + 1]; if (Math.min(Math.abs(p[0] - x), Math.abs(q[0] - x)) > 90 || Math.min(Math.abs(p[1] - z), Math.abs(q[1] - z)) > 90) continue; const dx = q[0] - p[0], dz = q[1] - p[1], t = clamp(((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); g = Math.min(g, Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t) - r.w / 2); } return g; };
+        const ST = 3, NE = Math.round((E1 - E0) / ST), NN = Math.round((N1 - N0) / ST), W1 = NE + 1, HH = new Float32Array(W1 * (NN + 1)), pos = [], cA = [], cW = [], cS = [], idx = [];
+        const wxz = (e, n) => [top.x + ex * e + nx * n, top.z + ez * e + nzv * n];
+        for (let j = 0; j <= NN; j++) for (let i = 0; i <= NE; i++) { // heights first: no rock on a road, in a yard or at the rim of the grid
+          const e = E0 + i * ST, n = N0 + j * ST; let H = crag(e, n); if (H > 0) { const [x, z] = wxz(e, n); H *= ss(2, 14, gapR(x, z)) * ss(0, 4, Math.min(i, j, NE - i, NN - j)); if (H > 0 && taken.get(ck(x, z)) === 1) H = 0; }
+          HH[j * W1 + i] = H;
+        }
+        const hAt = (i, j) => HH[clamp(j, 0, NN) * W1 + clamp(i, 0, NE)];
+        const HR = (x, z) => { const e = ((x - top.x) * ex + (z - top.z) * ez - E0) / ST, n = ((x - top.x) * nx + (z - top.z) * nzv - N0) / ST; if (e < 0 || n < 0 || e >= NE || n >= NN) return 0; const i = Math.floor(e), j = Math.floor(n), u = e - i, v = n - j; return lerp(lerp(hAt(i, j), hAt(i + 1, j), u), lerp(hAt(i, j + 1), hAt(i + 1, j + 1), u), v); };
+        const L = (v) => Math.pow(clamp(v, 0, 1), 2.2), mix3 = (c, t, k) => { c[0] = lerp(c[0], t[0], k); c[1] = lerp(c[1], t[1], k); c[2] = lerp(c[2], t[2], k); };
+        for (let j = 0; j <= NN; j++) for (let i = 0; i <= NE; i++) {
+          const e = E0 + i * ST, n = N0 + j * ST, [x, z] = wxz(e, n), H = hAt(i, j), g = hP(x, z);
+          pos.push(X(x), g + (H > 0.05 ? H : -1), z);
+          const sl = Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * ST), f = nz(e / 6 + 1, n / 6 + 9), f2 = nz(e / 1.7 + 4, n / 1.7 + 6), f3 = nz(e / 22 + 8, n / 22 + 1), flat = ss(0.75, 0.25, sl);
+          const c = [lerp(0.66, 0.8, f), lerp(0.6, 0.72, f), lerp(0.52, 0.62, f)]; // pale grey-brown rock
+          mix3(c, [0.74, 0.55, 0.42], ss(0.5, 0.8, f3) * 0.55); mix3(c, [0.6, 0.62, 0.6], ss(0.6, 0.9, 1 - f3) * 0.4); // rusty faces and grey ones
+          const band = 0.5 + 0.5 * Math.sin(H * 0.9 + f * 5); mix3(c, [0.5, 0.45, 0.4], band * 0.22 * (1 - flat)); // the layers of the rock show on the cliffs
+          const dark = ss(1.2, 3.5, sl) * 0.3 + ss(0.62, 0.3, f2) * 0.2; c[0] *= 1 - dark; c[1] *= 1 - dark; c[2] *= 1 - dark; // cracks and overhangs
+          const w = [c[0] * 0.92, c[1] * 0.94, c[2]], sp = c.slice(), turf = flat * ss(0.3, 0.55, f2 * 0.5 + f * 0.6) * 0.92, low = ss(5, 0.5, H) * 0.75 * flat; // grass climbs the foot of the rock
+          mix3(w, [0.93, 0.95, 0.98], flat * ss(0.2, 0.5, f + 0.2)); // snow lies on the shelves
+          mix3(c, [0.52, 0.6, 0.3], Math.max(turf, low)); mix3(c, [0.3, 0.44, 0.2], turf * ss(0.55, 0.8, f) * 0.8); // summer grass and scrub on every shelf
+          mix3(sp, [0.5, 0.66, 0.3], Math.max(turf, low)); mix3(w, [0.9, 0.92, 0.95], low * 0.8);
+          cA.push(L(c[0]), L(c[1]), L(c[2])); cW.push(L(w[0]), L(w[1]), L(w[2])); cS.push(L(sp[0]), L(sp[1]), L(sp[2]));
+          if (H > 1.2) taken.set(ck(x, z), 2);
+        }
+        for (let j = 0; j < NN; j++) for (let i = 0; i < NE; i++) { const p = j * W1 + i, q = p + 1, r = p + W1, t = r + 1; if (Math.max(HH[p], HH[q], HH[r], HH[t]) < 0.3) continue; if (Math.abs(HH[p] - HH[t]) < Math.abs(HH[q] - HH[r])) idx.push(p, r, t, p, t, q); else idx.push(p, r, q, q, r, t); } // split each square along its flatter diagonal
+        const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        const cols = { winter: new THREE.Float32BufferAttribute(cW, 3), spring: new THREE.Float32BufferAttribute(cS, 3), summer: new THREE.Float32BufferAttribute(cA, 3) }; cg.setAttribute('color', cols.summer); cg.setIndex(idx); cg.computeVertexNormals(); cg.computeBoundingSphere();
+        { const nA = cg.attributes.normal; let up = 0; for (let i = 0; i < nA.count; i += 97) up += nA.getY(i); if (up < 0) { const ix = cg.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } cg.computeVertexNormals(); } } // faces look outwards whichever way the hill lies
+        const cm = lam({ color: '#ffffff', vertexColors: true, roughness: 0.96, bump: 1.8, map: T.ground, flatShading: true });
+        const me = new THREE.Mesh(cg, cm); me.castShadow = me.receiveShadow = true; scene.add(me); W.solids.push(me);
+        seasonal.push((wn, sea) => { cg.setAttribute('color', wn ? cols.winter : cols[sea] || cols.summer); });
+        const xs = [], zs = []; for (const [e, n] of [[E0, N0], [E1, N0], [E0, N1], [E1, N1]]) { const [x, z] = wxz(e, n); xs.push(X(x)); zs.push(z); }
+        VZ.bridges.push({ x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), f: (x, z) => { const H = HR(x - SX, z); return H > 0.05 ? hP(x - SX, z) + H : null; } }); // feet and wheels stand on the rock
+        // bushes and small trees on the shelves and in the gullies, as in the photograph
+        for (let k = 0, n = 0; k < 2600 && n < 110; k++) { const i = 2 + Math.floor(rnd() * (NE - 4)), j = 2 + Math.floor(rnd() * (NN - 4)), H = hAt(i, j); if (H < 2) continue; const sl = Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * ST); if (sl > 0.45) continue; const [x, z] = wxz(E0 + i * ST, N0 + j * ST); VZ.addTree(X(x), hP(x, z) + H - 0.3, z, rr(2.4, 4.6), pk([0, 1, 2, 5])); n++; }
+        top.h += HR(top.x, top.z); W.poi.crag = at(top.x - nx * 150, top.z - nzv * 150); W.cragInfo = { n: [nx, nzv], H: HR };
+      }
       const wood = col('#5a4632');
       c.add(new THREE.Mesh(c.box(0.3, 6.5, 0.3), wood), X(top.x), top.h + 3.2, top.z); c.add(new THREE.Mesh(c.box(2.6, 0.3, 0.3), wood), X(top.x), top.h + 5, top.z);
       for (let i = 0; i < 7; i++) { const a = i * 0.9; const s = rr(0.4, 0.8); put('pRock', X(top.x + Math.cos(a) * 1.1), top.h + 0.2, top.z + Math.sin(a) * 1.1, a * 3, s, s, s, '#e6dfd6'); }
