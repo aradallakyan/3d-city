@@ -262,7 +262,7 @@
     'Camera distance: {0} m': 'Տեսախցիկի հեռավորությունը՝ {0} մ', 'Camera height in the car: {0}°': 'Տեսախցիկի բարձրությունը մեքենայում՝ {0}°', 'Field of view: {0}°': 'Տեսադաշտ՝ {0}°', 'Look speed: {0}%': 'Հայացքի արագություն՝ {0}%',
     'Car camera: follows the car': 'Մեքենայի տեսախցիկ՝ հետևում է', 'Car camera: free': 'Մեքենայի տեսախցիկ՝ ազատ', 'Reset camera': 'Վերականգնել տեսախցիկը', 'Zoom in': 'Մոտեցնել', 'Zoom out': 'Հեռացնել',
     'Menu': 'Ընտրացանկ', 'Forward': 'Առաջ', 'Reverse': 'Հետ', 'Horn': 'Ազդանշան', 'Car radio': 'Մեքենայի ռադիո', 'Get out': 'Իջնել', 'Use': 'Գործել', 'Press On/Off': 'Սեղմիր Միաց./Անջ.',
-    'First-person view': 'Տեսք՝ աչքերից', 'Third-person view': 'Տեսք՝ թիկունքից', 'Full screen': 'Ամբողջ էկրան', 'Erase the saved game? Press again': 'Ջնջե՞լ պահված խաղը։ Նորից սեղմիր',
+    'First-person view': 'Տեսք՝ աչքերից', 'Third-person view': 'Տեսք՝ թիկունքից', 'Full screen': 'Ամբողջ էկրան', 'Start over? Press again': 'Սկսե՞լ նորից։ Նորից սեղմիր',
     'Lowered automatically ({0} fps). Choose it in the menu.': 'Ինքնաբերաբար իջեցվեց ({0} կադր/վ)։ Կարող ես փոխել ընտրացանկում։',
     'Run round the pitch and touch all 8 flags before the time is up. Push the stick past its edge to run.': 'Վազիր դաշտի շուրջը և դիպչիր բոլոր 8 դրոշակներին, քանի ժամանակը չի սպառվել։ Վազելու համար լծակը հրիր եզրից դուրս։',
     '<b>Left thumb</b> walk; push further out to run': '<b>Ձախ բութ մատ</b>՝ քայլել, ավելի հեռու հրելիս՝ վազել',
@@ -350,9 +350,7 @@
     'Previous song': 'Նախորդ երգը', 'Radio on or off': 'Միացնել կամ անջատել ռադիոն', 'Next song': 'Հաջորդ երգը', 'Zoom in': 'Մեծացնել', 'Zoom out': 'Փոքրացնել',
   };
 
-  const KEY = 'vanadzor93-lang';
   let lang = 'hy';
-  try { if (localStorage.getItem(KEY) === 'en') lang = 'en'; } catch (e) { /* storage off */ }
   const listeners = [];
   VZ.HY = HY;
   VZ.untranslated = new Set(); // for checking: texts asked for in Armenian that have no translation
@@ -374,7 +372,6 @@
   }
   VZ.setLang = (l) => {
     lang = l === 'en' ? 'en' : 'hy';
-    try { localStorage.setItem(KEY, lang); } catch (e) { /* storage off */ }
     paint(); listeners.forEach((f) => f(lang));
   };
   document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); VZ.setLang(b.dataset.lang); b.blur(); }));

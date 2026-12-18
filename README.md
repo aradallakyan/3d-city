@@ -14,7 +14,7 @@ Open `index.html` through any static web server.
 
 ## Languages
 
-Armenian (default) and English. Switch on the title or pause screen, or with **G**; the choice is remembered.
+Armenian (default) and English. Switch on the title or pause screen, or with **G**. Nothing is kept in the browser between visits: the game opens in Armenian, from the start, each time.
 All Armenian text is in `js/i18n.js`, next to the English it translates.
 
 ## Where the place names come from

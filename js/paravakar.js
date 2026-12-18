@@ -410,9 +410,10 @@
 
     /* ---------- the entrance arch: a wide Soviet frame of white-painted steel, faded and rusting at the edges; the left end of the
        beam is bare framework, the rest a white panel with ՊԱՌԱՎԱՔԱՐ in black. Gas and water pipes along its left side, a dark car behind.
-       It can be moved from the big map (tap mode "arch"): a tap near a road puts it square across that road. The place is kept. ---------- */
+       It can be moved from the big map (tap mode "arch"): a tap near a road puts it square across that road; that lasts until the page is closed.
+       Copy notes on the map gives its place as a line of text; DEF below is where it stands when the game opens. ---------- */
     {
-      const KEY = 'vanadzor93-arch2', DEF = { x: -609, z: -475 };
+      const DEF = { x: 133.4, z: 618.1, a: 0.791, half: 4.7 }; // a: the heading of the way through it; half: from the middle of the road to a post
       const nearest = (x, z) => { let best = null; for (const r of roads) for (let i = 0; i + 1 < r.pts.length; i++) { const [a, b] = [r.pts[i], r.pts[i + 1]], ex = b[0] - a[0], ez = b[1] - a[1], L2 = ex * ex + ez * ez; if (L2 < 1) continue; const t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / L2, 0, 1), px = a[0] + ex * t, pz = a[1] + ez * t, d = Math.hypot(x - px, z - pz); if (!best || d < best.d) best = { d, px, pz, r, ux: ex / Math.sqrt(L2), uz: ez / Math.sqrt(L2) }; } return best; };
       // paint: white, chalky in places, rust along every edge
       const rustT = (() => { const [cn, g] = VZ.cv(256, 256); g.fillStyle = '#ebe8e1'; g.fillRect(0, 0, 256, 256);
@@ -475,14 +476,11 @@
         build(cx, cz, Math.atan2(n.ux, n.uz), half);
         return { x: cx, z: cz, a: A.a, onRoad: on, road: roads.indexOf(n.r), d: n.d };
       };
-      let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* none */ }
-      if (saved && isFinite(saved.x) && isFinite(saved.z) && isFinite(saved.a)) build(saved.x, saved.z, saved.a, saved.half || 4.4);
-      else { const n = nearest(DEF.x, DEF.z); build(DEF.x, DEF.z, Math.atan2(n.ux, n.uz), 4.4); hold(DEF.x, DEF.z, 6); } // the way through it runs like the nearest road
-      const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ x: Math.round(A.x * 10) / 10, z: Math.round(A.z * 10) / 10, a: Math.round(A.a * 1000) / 1000, half: A.half })); } catch (e) { /* storage off */ } };
+      build(DEF.x, DEF.z, DEF.a, DEF.half); hold(DEF.x, DEF.z, 6);
       VZ.PAR.arch = {
         get: () => ({ ...A }),
-        place: (x, z) => { const r = place(x, z); if (r) keep(); return r; },
-        turn: (da) => { build(A.x, A.z, A.a + da, A.half); keep(); return { ...A }; },
+        place,
+        turn: (da) => { build(A.x, A.z, A.a + da, A.half); return { ...A }; },
       };
     }
 

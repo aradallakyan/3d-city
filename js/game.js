@@ -23,10 +23,8 @@
   };
   const QORDER = ['high', 'medium', 'low', 'retro'];
   let quality = isTouch ? 'medium' : 'high';
-  try { quality = localStorage.getItem('vanadzor93-quality') || quality; } catch (e) { /* storage off */ }
   if (!QUAL[quality]) quality = 'medium';
-  let qualityPinned = false;
-  try { qualityPinned = !!localStorage.getItem('vanadzor93-quality'); } catch (e) { /* storage off */ }
+  let qualityPinned = false; // true once the player picks a setting by hand
   const smokeU = { map: { value: VZ.smokeSprite() }, color: { value: new THREE.Color(1, 1, 1) }, scale: { value: 400 } };
   let resScale = 1; // dynamic resolution: lowered while the frame rate is too low
   function resize() {
@@ -53,7 +51,7 @@
   }
   function setQuality(k, pin) {
     quality = k; resScale = 1; applyQuality();
-    if (pin) { qualityPinned = true; try { localStorage.setItem('vanadzor93-quality', k); } catch (e) { /* storage off */ } }
+    if (pin) qualityPinned = true;
   }
   addEventListener('resize', resize);
 
@@ -311,13 +309,12 @@
   let season = 'winter';
   let tod = 16.4, dayN = 1, fast = false, power = false;
   let started = false, paused = false, firstPerson = false;
-  let yaw = 0.3, pitch = 0.35, camDist = 7, lastMouse = -9, zoomDir = 0;
+  const DIST0 = 4.1; // how far behind the camera starts
+  let yaw = 0.3, pitch = 0.35, camDist = DIST0, lastMouse = -9, zoomDir = 0;
   let viewer = null; // view mode: a free camera over the town, the game stands still: { x, z, y, dist }
   const VMIN = 4, VMAX = 1800;
   /* camera settings the player can change in the menu; kept between sessions */
-  const CAM0 = { tilt: 0.22, fov: 60, sens: 1, follow: true }, CAM = { ...CAM0 }, CAMKEY = 'vanadzor93-cam', ZMIN = 2.5, ZMAX = 40;
-  try { const s = JSON.parse(localStorage.getItem(CAMKEY)); if (s) { for (const k in CAM0) if (typeof s[k] === typeof CAM0[k]) CAM[k] = s[k]; if (isFinite(s.dist)) camDist = Math.min(ZMAX, Math.max(ZMIN, s.dist)); } } catch (e) { /* defaults */ }
-  const saveCam = () => { try { localStorage.setItem(CAMKEY, JSON.stringify({ ...CAM, dist: Math.round(camDist * 10) / 10 })); } catch (e) { /* storage off */ } };
+  const CAM0 = { tilt: 0.22, fov: 60, sens: 1, follow: true }, CAM = { ...CAM0 }, ZMIN = 2.5, ZMAX = 40;
   const inv = { bread: 0, wood: 0, kero: 0, water: 0, med: 0, socks: 0, petrol: 0, flour: 0, persimmon: 0, lavash: 0, aid: 0, parcel: 0, honey: 0, books: 0, letters: 0, flags: 0, flowers: 0, jam: 0 };
   const ITEMS = { bread: 'Bread', wood: 'Firewood', kero: 'Kerosene', water: 'Water canister', med: 'Medicine', socks: 'Wool socks', petrol: 'Petrol', flour: 'Sack of flour', persimmon: 'Persimmons', lavash: 'Warm lavash', aid: 'Aid box', parcel: 'Parcel for Berd', honey: 'Jar of honey', books: 'Box of books', letters: 'Letters delivered', flags: 'Flags', flowers: 'Carnations', jam: 'Jar of fig jam' };
   let tapesGot = [];
@@ -426,24 +423,8 @@
     const gone = new Set(['flour', 'pbus', 'pback']), CH = { 3: 1, 5: 2, 6: 3 };
     for (let i = QUESTS.length - 1; i >= 0; i--) { const q = QUESTS[i]; if (!CH[q.ch] || gone.has(q.k)) QUESTS.splice(i, 1); else q.ch = CH[q.ch]; }
   }
-  const OLD_KEYS = ['bread', 'wood', 'kero', 'home', 'water', 'med', 'grandma', 'petrol', 'duc', 'train', 'evening', 'flour', 'aunt', 'sheep', 'summit', 'aid'];
   const NTASK = QUESTS.length - 1;
   let fuel = 0.3, startR = 1, startYaw = null; // a new game begins in Paravakar, at the entrance arch
-
-  /* ---------- save ---------- */
-  const SAVE = 'vanadzor93-save';
-  function save() {
-    try { localStorage.setItem(SAVE, JSON.stringify({ qk: QUESTS[qi].k, inv, tapesGot, season, tod, fuel, v: 2, rg: reg(), marks })); } catch (e) { /* storage off */ }
-  }
-  function load() {
-    try {
-      const s = JSON.parse(localStorage.getItem(SAVE) || 'null');
-      if (!s) return false;
-      const key = s.qk === 'free' && !(s.v >= 2) ? 'nbus' : (['bus', 'parcel', 'fort', 'monastery', 'back'].includes(s.qk) ? 'nbus' : s.qk) || OLD_KEYS[s.qi | 0] || 'bread'; // games finished before Noyemberyan was added go on to it; older saves stored a position in the (shorter) task list
-      qi = Math.max(0, QUESTS.findIndex((q) => q.k === key)); Object.assign(inv, s.inv || {}); tapesGot = s.tapesGot || []; marks = (wipeMarks ? [] : s.marks || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXMARK * 2); season = ['winter', 'spring', 'summer', 'autumn'].includes(s.season) ? s.season : 'winter'; tod = s.tod ?? tod; fuel = s.fuel ?? fuel; startR = s.rg === 2 ? 2 : 1;
-      return true;
-    } catch (e) { return false; }
-  }
 
   /* ---------- audio ---------- */
   const AU = { ctx: null, on: true };
@@ -509,7 +490,6 @@
     enterQuest();
     renderQuest();
     questT = 12;
-    save();
   }
   // set up whatever the current task needs in the world (also after loading a save)
   function enterQuest() {
@@ -628,7 +608,6 @@
       busy = null;
       setTimeout(() => f.classList.remove('on'), 400);
       if (after) after();
-      save();
     }, 1100);
   }
   function ride(to) {
@@ -656,7 +635,7 @@
     if (q) { if (P.inCar && Math.abs(C.v) > 2) { toast('Stop the car first', ''); return; } C.v = 0; q.act(); return; }
     if (petrolNear()) {
       if (P.inCar && Math.abs(C.v) > 2) { toast('Stop the car first', ''); return; }
-      C.v = 0; startWait('Pouring petrol from jars through a funnel…', 2.5, 0.3, () => { fuel = 1; pickupSnd(); toast('The tank is full', 'It costs half of father’s salary.'); save(); });
+      C.v = 0; startWait('Pouring petrol from jars through a funnel…', 2.5, 0.3, () => { fuel = 1; pickupSnd(); toast('The tank is full', 'It costs half of father’s salary.'); });
       return;
     }
     if (carFirst()) { enterCar(carFirst()); return; }
@@ -776,7 +755,7 @@
     for (const t of tapes) if (!t.got && Math.hypot(t.p.x - o.x, t.p.z - o.z) < 2) {
       t.got = true; scene.remove(t.m); tapesGot.push(t.i); pickupSnd();
       toast(['Cassette {0}/8', tapesGot.length], pick(['Bootleg mix — Armenian estrada', 'Russian rock, copied ten times', 'Charles Aznavour, side B', 'Modern Talking, hand-written label', 'Kino — Gruppa krovi', 'Arthur Meschian, live']));
-      renderQuest(); save();
+      renderQuest();
       if (tapesGot.length === 8) setTimeout(() => toast('All 8 cassettes found', 'The whole courtyard will hear these.'), 2600);
     }
   }
@@ -842,7 +821,7 @@
     else if (dragging) { dragging = false; cvs.classList.remove('dragging'); }
   });
   const zoomBy = (k) => { if (viewer) viewer.dist = clamp(viewer.dist * k, VMIN, VMAX); else camDist = clamp(camDist * k, ZMIN, ZMAX); };
-  cvs.addEventListener('wheel', (e) => { zoomBy(e.deltaY > 0 ? (viewer ? 1.18 : 1.1) : 1 / (viewer ? 1.18 : 1.1)); if (!viewer) saveCam(); e.preventDefault(); }, { passive: false });
+  cvs.addEventListener('wheel', (e) => { zoomBy(e.deltaY > 0 ? (viewer ? 1.18 : 1.1) : 1 / (viewer ? 1.18 : 1.1)); e.preventDefault(); }, { passive: false });
   cvs.addEventListener('contextmenu', (e) => { if (viewer) e.preventDefault(); });
   function viewPan(dx, dy, h) { // drag the ground like a map: the spot under the finger stays under it
     const k = (2 * viewer.dist * Math.tan((camera.fov * PI) / 360)) / Math.max(200, h), ky = k / Math.max(0.35, Math.sin(pitch)); dy *= ky / k;
@@ -906,7 +885,7 @@
     };
     hold('tE', () => action()); hold('tJump', () => { touchJump = true; }, () => { touchJump = false; });
     hold('tGas', () => { keys.KeyW = true; }, () => { keys.KeyW = false; }); hold('tBrake', () => { keys.KeyS = true; }, () => { keys.KeyS = false; });
-    hold('tZin', () => { zoomDir = -1; }, () => { zoomDir = 0; if (!viewer) saveCam(); }); hold('tZout', () => { zoomDir = 1; }, () => { zoomDir = 0; if (!viewer) saveCam(); });
+    hold('tZin', () => { zoomDir = -1; }, () => { zoomDir = 0; }); hold('tZout', () => { zoomDir = 1; }, () => { zoomDir = 0; });
     hold('tHorn', () => honk()); hold('tHand', () => { keys.Space = true; }, () => { keys.Space = false; });
     const tap = (id, f) => $(id).addEventListener('click', (e) => { e.stopPropagation(); f(); });
     tap('tRadio', () => { if (P.inCar) radioUI(!$('radio').classList.contains('show')); });
@@ -927,7 +906,7 @@
   /* settings in the pause menu: the same things the keys do, for phones and for those who do not read key lists */
   const changeQuality = () => setQuality(QORDER[(QORDER.indexOf(quality) + 1) % QORDER.length], true);
   const SEASONS = ['winter', 'spring', 'summer', 'autumn'], SNAME = { winter: 'Winter', spring: 'Spring', summer: 'Summer', autumn: 'Autumn' }, SDATE = { winter: '{0} · January 1993 · day {1}', spring: '{0} · April 1993 · day {1}', summer: '{0} · July 1993 · day {1}', autumn: '{0} · October 1993 · day {1}' };
-  const changeSeason = () => { season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]; applySeason(); save(); };
+  const changeSeason = () => { season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]; applySeason(); };
   const changeView = () => { firstPerson = !firstPerson; hero.g.visible = !firstPerson && !P.inCar; };
   function toggleViewer(on) {
     if (on === !!viewer || (on && busy)) return;
@@ -973,10 +952,10 @@
   const camL = CAMROWS.map(([, less, more]) => {
     const row = document.createElement('div'), a = document.createElement('button'), l = document.createElement('span'), b = document.createElement('button');
     a.textContent = '−'; b.textContent = '+'; row.append(a, l, b); $('camopts').append(row);
-    a.addEventListener('click', () => { less(); saveCam(); paintOpts(); }); b.addEventListener('click', () => { more(); saveCam(); paintOpts(); }); return l;
+    a.addEventListener('click', () => { less(); paintOpts(); }); b.addEventListener('click', () => { more(); paintOpts(); }); return l;
   });
-  const camB = [[() => (CAM.follow ? 'Car camera: follows the car' : 'Car camera: free'), () => { CAM.follow = !CAM.follow; }], [() => 'Reset camera', () => { Object.assign(CAM, CAM0); camDist = 7; }]].map(([l, f]) => {
-    const b = document.createElement('button'); b.addEventListener('click', () => { f(); saveCam(); paintOpts(); }); $('camopts').append(b); return [b, l];
+  const camB = [[() => (CAM.follow ? 'Car camera: follows the car' : 'Car camera: free'), () => { CAM.follow = !CAM.follow; }], [() => 'Reset camera', () => { Object.assign(CAM, CAM0); camDist = DIST0; }]].map(([l, f]) => {
+    const b = document.createElement('button'); b.addEventListener('click', () => { f(); paintOpts(); }); $('camopts').append(b); return [b, l];
   });
   function paintOpts() { paintViewbar(); OPTS.forEach(([l], i) => { optB[i].textContent = VZ.t(l()); }); CAMROWS.forEach(([l], i) => { camL[i].textContent = VZ.t(l()); }); camB.forEach(([b, l]) => { b.textContent = VZ.t(l()); }); }
 
@@ -990,10 +969,9 @@
     if (isTouch) VZ.screen.full(); // a phone leaves full screen whenever the app is switched
     togglePause(false);
   });
-  let armed = false; // a new game wipes the saved one, so it takes two presses
+  let armed = false; // a new game throws away everything done so far, so it takes two presses
   $('restart').addEventListener('click', () => {
-    if (!armed) { armed = true; $('restart').textContent = VZ.t('Erase the saved game? Press again'); return; }
-    try { localStorage.removeItem(SAVE); } catch (e) { /* ignore */ }
+    if (!armed) { armed = true; $('restart').textContent = VZ.t('Start over? Press again'); return; }
     location.reload();
   });
 
@@ -1023,11 +1001,8 @@
     const nz = clamp(MV.zoom * f, 1, mreg() ? 8 : 5), k = MV.zoom / nz;
     MV.cx = wx + (MV.cx - wx) * k; MV.cz = wz + (MV.cz - wz) * k; MV.zoom = nz; drawBigMap();
   }
-  /* notes: numbered red points the player leaves to say "change something here"; they stay until deleted */
-  let notes = [], tapMode = 'mark', mapLayer = 'full'; const NOTES = 'vanadzor93-notes', MAXNOTE = 60;
-  try { notes = (JSON.parse(localStorage.getItem(NOTES)) || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXNOTE); } catch (e) { /* none */ }
-  const saveNotes = () => { try { localStorage.setItem(NOTES, JSON.stringify(notes)); } catch (e) { /* storage off */ } };
-  let wipeMarks = false; try { if (!localStorage.getItem('vanadzor93-wipe1')) { wipeMarks = true; notes = []; saveNotes(); localStorage.setItem('vanadzor93-wipe1', '1'); } } catch (e) { /* storage off */ } // asked for once: the old notes and map marks are cleared
+  /* notes: numbered red points the player leaves to say "change something here"; they last until deleted or the page is closed */
+  let notes = [], tapMode = 'mark', mapLayer = 'full'; const MAXNOTE = 60;
   // a road under a tap: the nearest piece of road in the map data, in the region's own coordinates
   const roadNear = (rg, x, z) => { let best = null; (rg.roads || []).forEach((r, i) => { for (let j = 0; j + 1 < r.pts.length; j++) { const [a, b] = [r.pts[j], r.pts[j + 1]], ex = b[0] - a[0], ez = b[1] - a[1], L2 = ex * ex + ez * ez; if (L2 < 0.5) continue; const t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / L2, 0, 1), px = a[0] + ex * t, pz = a[1] + ez * t, d = Math.hypot(x - px, z - pz); if (!best || d < best.d) best = { i, r, d, px, pz, ux: ex / Math.sqrt(L2), uz: ez / Math.sqrt(L2) }; } }); return best; };
   const compass = (ux, uz) => Math.round(((Math.atan2(ux, -uz) * 180) / Math.PI + 360) % 360); // 0 = north, 90 = east
@@ -1041,12 +1016,12 @@
   const archLine = () => { const A = VZ.PAR.arch && VZ.PAR.arch.get(); return A ? 'ARCH Paravakar x=' + A.x.toFixed(1) + ' z=' + A.z.toFixed(1) + ' road heading ' + compass(Math.sin(A.a), Math.cos(A.a)) + ' deg (a=' + A.a.toFixed(3) + ') posts ' + (A.half * 2).toFixed(1) + ' m apart' + (VZ.PAR.info ? ' ' + VZ.PAR.info(A.x, A.z) : '') : ''; };
   function addNote(wx, wz, f, road) {
     if (notes.length >= MAXNOTE) { toast('Too many notes', 'Delete some first.'); return; }
-    notes.push({ x: Math.round(wx * 10) / 10, z: Math.round(wz * 10) / 10, f, road }); saveNotes(); beep(990, 0.08, 'triangle', 0.12);
+    notes.push({ x: Math.round(wx * 10) / 10, z: Math.round(wz * 10) / 10, f, road }); beep(990, 0.08, 'triangle', 0.12);
     const rg = W.regions[VZ.region(wx)]; toast(['Note {0}', notes.length], ['x {0} · z {1}', Math.round(wx - rg.cx), Math.round(wz - rg.cz)], 2600);
   }
   function toggleNote(wx, wz, pick) {
     const i = notes.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick);
-    if (i >= 0) { notes.splice(i, 1); saveNotes(); beep(330, 0.08, 'triangle', 0.1); } else addNote(wx, wz);
+    if (i >= 0) { notes.splice(i, 1); beep(330, 0.08, 'triangle', 0.1); } else addNote(wx, wz);
     drawBigMap();
   }
   function notesText() { const o = P.inCar ? C : P; return (notes.length ? notes.map(noteLine).join('\n') : noteLine(o, -1).replace('#0', 'me')) + (archLine() ? '\n' + archLine() : ''); }
@@ -1078,20 +1053,20 @@
     });
   }
   function pickRoad(wx, wz, pick) {
-    const i = notes.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick); if (i >= 0) { notes.splice(i, 1); saveNotes(); beep(330, 0.08, 'triangle', 0.1); drawBigMap(); return; }
+    const i = notes.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick); if (i >= 0) { notes.splice(i, 1); beep(330, 0.08, 'triangle', 0.1); drawBigMap(); return; }
     const rg = W.regions[VZ.region(wx)]; if (!rg.roads) { toast('No road data here', 'Roads can be picked in Paravakar and Noyemberyan.'); return; }
     const n = roadNear(rg, wx - rg.cx, wz - rg.cz); if (!n || n.d > 40) { toast('No road here', 'Tap closer to a road.'); return; }
     addNote(wx, wz, null, n.i); toast(['Road {0}', n.i], ['class {0} · width {1} m · Copy notes sends it', n.r.k, n.r.w], 3200); drawBigMap();
   }
   function pickPart(wx, wz, pick) { // two taps on one road: where the part starts and where it ends
-    const i = notes.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick || (m.x2 != null && Math.hypot(m.x2 - wx, m.z2 - wz) < pick)); if (i >= 0 && !partA) { notes.splice(i, 1); saveNotes(); beep(330, 0.08, 'triangle', 0.1); drawBigMap(); return; }
+    const i = notes.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick || (m.x2 != null && Math.hypot(m.x2 - wx, m.z2 - wz) < pick)); if (i >= 0 && !partA) { notes.splice(i, 1); beep(330, 0.08, 'triangle', 0.1); drawBigMap(); return; }
     const rg = W.regions[VZ.region(wx)]; if (!rg.roads) { toast('No road data here', 'Roads can be picked in Paravakar and Noyemberyan.'); return; }
     if (partA && VZ.region(partA.x) !== VZ.region(wx)) partA = null;
     const n = roadNear(partA ? { roads: [rg.roads[partA.i]] } : rg, wx - rg.cx, wz - rg.cz); if (!n || n.d > (partA ? 120 : 40)) { toast('No road here', 'Tap closer to a road.'); return; }
     if (!partA) { partA = { i: n.i, x: rg.cx + n.px, z: rg.cz + n.pz }; beep(880, 0.08, 'triangle', 0.12); toast(['Road {0}: start of the part', n.i], 'Now tap where the part ends, on the same road.', 4200); drawBigMap(); return; }
     const a = partA; partA = null; if (Math.hypot(a.x - rg.cx - n.px, a.z - rg.cz - n.pz) < 2) { toast('Part too short', 'Tap the start again, then the end.'); drawBigMap(); return; }
     if (notes.length >= MAXNOTE) { toast('Too many notes', 'Delete some first.'); return; }
-    const m = { x: Math.round(a.x * 10) / 10, z: Math.round(a.z * 10) / 10, road: a.i, x2: Math.round((rg.cx + n.px) * 10) / 10, z2: Math.round((rg.cz + n.pz) * 10) / 10 }; notes.push(m); saveNotes(); beep(990, 0.08, 'triangle', 0.12);
+    const m = { x: Math.round(a.x * 10) / 10, z: Math.round(a.z * 10) / 10, road: a.i, x2: Math.round((rg.cx + n.px) * 10) / 10, z2: Math.round((rg.cz + n.pz) * 10) / 10 }; notes.push(m); beep(990, 0.08, 'triangle', 0.12);
     const P = roadPart(rg.roads[a.i], m.x - rg.cx, m.z - rg.cz, m.x2 - rg.cx, m.z2 - rg.cz); toast(['Road {0}: part marked', a.i], ['{0} m · Copy notes sends it', Math.round(P ? P.len : 0)], 3600); drawBigMap();
   }
   function putArch(wx, wz) {
@@ -1107,7 +1082,7 @@
     const i = marks.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick);
     if (i >= 0) { marks.splice(i, 1); beep(330, 0.08, 'triangle', 0.1); }
     else { if (marks.filter((m) => VZ.region(m.x) === VZ.region(wx)).length >= MAXMARK) marks.splice(marks.findIndex((m) => VZ.region(m.x) === VZ.region(wx)), 1); marks.push({ x: Math.round(wx), z: Math.round(wz) }); beep(880, 0.08, 'triangle', 0.12); }
-    save(); drawBigMap();
+    drawBigMap();
   }
   {
     const c = $('bigc'), pts = new Map();
@@ -1132,7 +1107,7 @@
     const btn = (id, f) => $(id).addEventListener('click', (e) => { e.stopPropagation(); f(); e.currentTarget.blur(); });
     btn('mzIn', () => mapZoom(1.5)); btn('mzOut', () => mapZoom(1 / 1.5));
     btn('mzMe', () => { if (mreg() !== reg()) showRegion(null); const o = P.inCar ? C : P; MV.cx = o.x; MV.cz = o.z; if (MV.zoom < 2) MV.zoom = 2.5; drawBigMap(); });
-    btn('mzClear', () => { marks = marks.filter((m) => VZ.region(m.x) !== mreg()); save(); drawBigMap(); });
+    btn('mzClear', () => { marks = marks.filter((m) => VZ.region(m.x) !== mreg()); drawBigMap(); });
     btn('mzClose', toggleMap);
     const TAPS = { mark: 'Tap adds: mark', note: 'Tap adds: note', road: 'Tap picks: road', part: 'Tap marks: road part', arch: 'Tap puts: arch' };
     const tapText = () => { $('mzTap').textContent = VZ.t(TAPS[tapMode]); $('mzTap').classList.toggle('on', tapMode !== 'mark'); $('mzTurn').hidden = $('viewTurn').hidden = tapMode !== 'arch'; $('viewTap').textContent = VZ.t(TAPS[tapMode]); $('viewTap').classList.toggle('on', tapMode !== 'mark'); };
@@ -1147,7 +1122,7 @@
       const ok = () => { $('notesmsg').textContent = VZ.t('Copied. Paste it into the chat.'); }, no = () => { $('notesmsg').textContent = VZ.t('Select the text and copy it.'); };
       try { navigator.clipboard.writeText(t).then(ok, () => { try { document.execCommand('copy') ? ok() : no(); } catch (e) { no(); } }); } catch (e) { try { document.execCommand('copy') ? ok() : no(); } catch (e2) { no(); } }
     });
-    btn('notesDel', () => { notes = []; saveNotes(); $('notesbox').hidden = true; drawBigMap(); });
+    btn('notesDel', () => { notes = []; $('notesbox').hidden = true; drawBigMap(); });
     btn('notesClose', () => { $('notesbox').hidden = true; });
     $('notesbox').addEventListener('click', (e) => e.stopPropagation()); VZ.noteTapText = () => { tapText(); $('mzLayer').textContent = VZ.t({ full: 'Map: full', houses: 'Map: houses and roads', roads: 'Map: roads only' }[mapLayer]); };
     btn('mzGo', () => { // by bus, straight from the map
@@ -1172,7 +1147,7 @@
     let k = 0;
     for (let i = marks.length - 1; i >= 0; i--) {
       const m = marks[i]; if (VZ.region(m.x) !== here) continue;
-      if (started && !paused && Math.hypot(m.x - o.x, m.z - o.z) < 5) { marks.splice(i, 1); pickupSnd(); toast('Mark reached', '', 2200); save(); continue; }
+      if (started && !paused && Math.hypot(m.x - o.x, m.z - o.z) < 5) { marks.splice(i, 1); pickupSnd(); toast('Mark reached', '', 2200); continue; }
       const b = markBeams[k++]; if (!b) break; b.visible = true; b.position.set(m.x, VZ.ground(m.x, m.z) + 30, m.z);
     }
     for (; k < markBeams.length; k++) markBeams[k].visible = false;
@@ -1984,7 +1959,6 @@
     C = { x: W.carSpawn.x, z: W.carSpawn.z, h: W.carSpawn.h, v: 0, steer: 0 };
     car.position.set(C.x, 0, C.z); car.rotation.y = C.h;
     setupTraffic(); setupFleet();
-    const had = load();
     W.tapes.forEach((p, i) => {
       if (tapesGot.includes(i)) return;
       const m = tapeMesh(); m.position.set(p.x, 1, p.z); scene.add(m); tapes.push({ m, p, i, got: false });
@@ -2009,7 +1983,7 @@
     hero.g.position.set(P.x, VZ.ground(P.x, P.z), P.z);
     hero.g.rotation.y = A0 ? A0.face : 0;
     $('start').disabled = false;
-    startKey = had && qi > 0 ? 'Continue' : 'Start'; paintStart();
+    startKey = 'Start'; paintStart();
     clock.start();
     frame();
   }
