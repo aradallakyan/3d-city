@@ -9,16 +9,16 @@
   const renderer = new THREE.WebGLRenderer({ antialias: false, stencil: false, powerPreference: 'high-performance' });
   renderer.autoClear = false; VZ.renderer = renderer;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // the soft filter reads the shadow map four times as often per pixel
   $('app').appendChild(renderer.domElement);
   VZ.FX.init(renderer);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.4, 9000);
   // graphics presets (P cycles them)
   const QUAL = {
-    high: { name: 'High', pr: 1.5, msaa: 0, shadow: 4096, span: 95, rays: true },
-    medium: { name: 'Medium', pr: 0.85, msaa: 0, shadow: 2048, span: 85, rays: true },
-    low: { name: 'Low', pr: 0.7, msaa: 0, shadow: 1024, span: 70, rays: false },
+    high: { name: 'High', trees: [62, 48], pr: 1.5, px: 2.1e6, msaa: 0, shadow: 4096, span: 95, rays: true },
+    medium: { name: 'Medium', trees: [34, 14], pr: 0.85, px: 1.3e6, msaa: 0, shadow: 2048, span: 85, rays: true },
+    low: { name: 'Low', trees: [20, 5], pr: 0.7, px: 0.8e6, msaa: 0, shadow: 1024, span: 70, rays: false },
     retro: { name: 'Retro pixels', pr: 0.4, msaa: 0, shadow: 1024, span: 70, rays: false, retro: true },
   };
   const QORDER = ['high', 'medium', 'low', 'retro'];
@@ -31,7 +31,7 @@
   let resScale = 1; // dynamic resolution: lowered while the frame rate is too low
   function resize() {
     const q = QUAL[quality], dpr = Math.min(devicePixelRatio || 1, 2);
-    const pr = q.retro ? Math.max(0.35, dpr * 0.4) : Math.min(dpr, q.pr) * resScale;
+    const pr = q.retro ? Math.max(0.35, dpr * 0.4) : Math.min(dpr, q.pr, Math.sqrt(q.px / Math.max(1, VZ.screen.w * VZ.screen.h))) * resScale; // px: the most pixels this setting may draw
     renderer.setPixelRatio(pr);
     renderer.setSize(VZ.screen.w, VZ.screen.h);
     camera.aspect = VZ.screen.w / VZ.screen.h;
@@ -43,7 +43,7 @@
   }
   function applyQuality() {
     const q = QUAL[quality];
-    resize();
+    resize(); VZ.trees.setDetail(...(q.trees || [0, 0]));
     if (sun.shadow.mapSize.x !== q.shadow) {
       sun.shadow.mapSize.set(q.shadow, q.shadow);
       if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -312,6 +312,8 @@
   let tod = 16.4, dayN = 1, fast = false, power = false;
   let started = false, paused = false, firstPerson = false;
   let yaw = 0.3, pitch = 0.35, camDist = 7, lastMouse = -9, zoomDir = 0;
+  let viewer = null; // view mode: a free camera over the town, the game stands still: { x, z, y, dist }
+  const VMIN = 4, VMAX = 1800;
   /* camera settings the player can change in the menu; kept between sessions */
   const CAM0 = { tilt: 0.22, fov: 60, sens: 1, follow: true }, CAM = { ...CAM0 }, CAMKEY = 'vanadzor93-cam', ZMIN = 2.5, ZMAX = 40;
   try { const s = JSON.parse(localStorage.getItem(CAMKEY)); if (s) { for (const k in CAM0) if (typeof s[k] === typeof CAM0[k]) CAM[k] = s[k]; if (isFinite(s.dist)) camDist = Math.min(ZMAX, Math.max(ZMIN, s.dist)); } } catch (e) { /* defaults */ }
@@ -363,7 +365,7 @@
       act: () => startWait('Weighing the flour…', 2.5, 0.4, () => { inv.flour = 1; pickupSnd(); toast('A sack of flour', 'Iranian flour, 25 kg. Heavy. The Zhiguli would help.'); advance(); }) },
     { k: 'pbus', ch: 3, title: 'The bus to Paravakar', desc: 'Paravakar is a border village in Tavush, a long way to the east. Take the sack of flour there by bus: it leaves from the stop on the station square (press E there). Or open the map, choose Paravakar and press “Go by bus”.',
       target: () => W.poi.busV, tick: () => { if (reg() === 1 && !busy) advance(); } },
-    { k: 'aunt', ch: 3, title: 'Paravakar', desc: 'Aunt Anahit’s house is near the school (ԴՊՐՈՑ), with a blue gate and a big walnut tree. Press E at the gate.',
+    { k: 'aunt', ch: 3, title: 'Paravakar', desc: 'You have come to Paravakar with a sack of flour for aunt Anahit. Her house is near the school (ԴՊՐՈՑ), with a blue gate and a big walnut tree. Press E at the gate.',
       target: () => W.poi.aunt, r: 5, car: true, hint: 'E — knock on aunt Anahit’s gate',
       act: () => { inv.flour = 0; pickupSnd(); toast('Aunt Anahit', '“Flour! Now I can bake lavash. While the tonir heats up, pick the last persimmons in the garden for your grandmother.”', 7000); advance(); } },
     { k: 'persimmon', ch: 3, title: 'Winter persimmons', desc: 'The persimmons stay on the bare trees until the frost makes them sweet. Pick 6 in the garden behind aunt Anahit’s house.',
@@ -392,8 +394,8 @@
       target: () => W.poi.hospital, r: 26, car: true, hint: 'E — help her inside', limit: 95,
       act: () => { removeCousin(); doneSnd(); toast('In good hands', 'The doctor nods: “You came in time.”', 7000); advance(); },
       fail: () => { removeCousin(); beep(160, 0.5, 'sawtooth', 0.12); toast('Too slow', 'A neighbour’s Moskvich took her in the end. Go back to building 12 and try again.', 6000); setQuest(QUESTS.findIndex((x) => x.k === 'neighbour')); } },
-    { k: 'nbus', ch: 5, title: 'The bus to Noyemberyan', desc: 'Cousin Gayane has found work as a teacher in Noyemberyan, a border town in the north of Tavush. Take her box of books there. The bus leaves from the second stop on the station square (press E there).',
-      target: () => W.poi.busVN, tick: () => { if (reg() === 2 && !busy) advance(); } },
+    { k: 'nbus', ch: 5, title: 'The bus to Noyemberyan', desc: 'Cousin Gayane has found work as a teacher in Noyemberyan, a border town in the north of Tavush. Take her box of books there. The bus leaves from the village bus stop (press E at the shelter).',
+      target: () => W.poi.busS, tick: () => { if (reg() === 2 && !busy) advance(); } },
     { k: 'nschool', ch: 5, title: 'Books for School No. 2', desc: 'Carry the books to School No. 2 on Dprotsakanneri street, uphill from the bus station. Press E at the door.',
       target: () => W.poi.nschool, r: 6, car: true, hint: 'E — hand over the books',
       act: () => { inv.books = 0; pickupSnd(); toast('The headmistress', '“Books! We teach three classes around one stove. Tell Gayane we start on Monday. And could you look in at the post office? The postman is ill.”', 7000); advance(); } },
@@ -405,7 +407,7 @@
       done: () => { inv.letters = 0; doneSnd(); toast('All five delivered', 'At the last gate a woman reads her letter standing in the snow, then reads it aloud to the whole street.', 7000); advance(); } },
     { k: 'nrace', ch: 5, title: 'The boys at the stadium', desc: 'There is shouting from the town stadium. Go and see what the boys are up to (press E).',
       target: () => W.poi.nstad, r: 7, hint: 'E — talk to the boys',
-      act: () => { pickupSnd(); toast('The boys', '“From Vanadzor? They say nobody runs there, they only stand in queues. One lap, eight flags. Ready?”', 5000); advance(); } },
+      act: () => { pickupSnd(); toast('The boys', '“From Paravakar? They say the village boys run like goats. One lap, eight flags. Ready?”', 5000); advance(); } },
     { k: 'nlap', ch: 5, title: 'One lap in the snow', desc: 'Run round the pitch and touch all 8 flags before the time is up. Hold Shift to run.', descT: 'Run round the pitch and touch all 8 flags before the time is up. Push the stick past its edge to run.', limit: 60,
       collect: { list: () => W.nflags, n: 8, r: 2.4, item: 'flags', mk: flagMesh }, target: () => nearestPick(),
       done: () => { inv.flags = 0; doneSnd(); toast('A new record', '“Not bad for someone from the city!” They let you take the first penalty.', 6000); advance(); },
@@ -416,13 +418,17 @@
     { k: 'nmem', ch: 5, title: 'Two carnations', desc: 'The memorial to the fallen of 1941–45 stands above the main street, a kilometre to the north. Lay the flowers there (press E).',
       target: () => W.poi.nmem, r: 6, car: true, hint: 'E — lay the flowers',
       act: () => { inv.flowers = 0; inv.jam = 1; doneSnd(); toast('At the memorial', 'The snow is quiet here. On the way down somebody’s grandmother stops you and gives you a jar of fig jam “for the road”.', 7000); advance(); } },
-    { k: 'nback', ch: 5, title: 'Back to Vanadzor', desc: 'It is getting late. Take the bus home from the Noyemberyan bus station, beside the park (press E at the shelter).',
-      target: () => W.poi.busVN, tick: () => { if (reg() === 0 && !busy) { inv.jam = 0; doneSnd(); toast('Fig jam and tea', 'The lamp is lit, the kettle sings, and Gayane asks about every street of her new town.', 7000); advance(); } } },
-    { k: 'free', ch: 6, title: 'Free roam', desc: 'All errands done. Explore Vanadzor, Paravakar and Noyemberyan, and find the 8 cassette tapes. The buses leave from the station square.', target: () => null },
+    { k: 'nback', ch: 5, title: 'Back to Paravakar', desc: 'It is getting late. Take the bus back to the village from the Noyemberyan bus station, beside the park (press E at the shelter).',
+      target: () => W.poi.busN, tick: () => { if (reg() === 1 && !busy) { inv.jam = 0; doneSnd(); toast('Fig jam and tea', 'The lamp is lit, the kettle sings, and aunt Anahit asks about every street of the town.', 7000); advance(); } } },
+    { k: 'free', ch: 6, title: 'Free roam', desc: 'All errands done. Explore Paravakar and Noyemberyan. The buses leave from the bus stops.', target: () => null },
   ];
+  { // Vanadzor is gone: only the tasks of Paravakar and Noyemberyan remain
+    const gone = new Set(['flour', 'pbus', 'pback']), CH = { 3: 1, 5: 2, 6: 3 };
+    for (let i = QUESTS.length - 1; i >= 0; i--) { const q = QUESTS[i]; if (!CH[q.ch] || gone.has(q.k)) QUESTS.splice(i, 1); else q.ch = CH[q.ch]; }
+  }
   const OLD_KEYS = ['bread', 'wood', 'kero', 'home', 'water', 'med', 'grandma', 'petrol', 'duc', 'train', 'evening', 'flour', 'aunt', 'sheep', 'summit', 'aid'];
   const NTASK = QUESTS.length - 1;
-  let fuel = 0.3, startR = 0;
+  let fuel = 0.3, startR = 1, startYaw = null; // a new game begins in Paravakar, at the entrance arch
 
   /* ---------- save ---------- */
   const SAVE = 'vanadzor93-save';
@@ -434,7 +440,7 @@
       const s = JSON.parse(localStorage.getItem(SAVE) || 'null');
       if (!s) return false;
       const key = s.qk === 'free' && !(s.v >= 2) ? 'nbus' : (['bus', 'parcel', 'fort', 'monastery', 'back'].includes(s.qk) ? 'nbus' : s.qk) || OLD_KEYS[s.qi | 0] || 'bread'; // games finished before Noyemberyan was added go on to it; older saves stored a position in the (shorter) task list
-      qi = Math.max(0, QUESTS.findIndex((q) => q.k === key)); Object.assign(inv, s.inv || {}); tapesGot = s.tapesGot || []; marks = (s.marks || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXMARK * 2); season = s.season || 'winter'; tod = s.tod ?? tod; fuel = s.fuel ?? fuel; startR = s.rg ?? (s.sh ? 1 : 0);
+      qi = Math.max(0, QUESTS.findIndex((q) => q.k === key)); Object.assign(inv, s.inv || {}); tapesGot = s.tapesGot || []; marks = (s.marks || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXMARK * 2); season = ['winter', 'spring', 'summer', 'autumn'].includes(s.season) ? s.season : 'winter'; tod = s.tod ?? tod; fuel = s.fuel ?? fuel; startR = s.rg === 2 ? 2 : 1;
       return true;
     } catch (e) { return false; }
   }
@@ -601,16 +607,16 @@
     $('bar').classList.add('on');
   }
   /* ---------- travel between Vanadzor, Paravakar and Noyemberyan ---------- */
-  const reg = () => VZ.region(P.inCar ? C.x : P.x), inS = () => reg() === 1, REGION = ['Vanadzor', 'Paravakar', 'Noyemberyan'];
+  const reg = () => VZ.region(P.inCar ? C.x : P.x), inS = () => reg() === 1, REGION = ['Paravakar', 'Paravakar', 'Noyemberyan'];
   const stopIn = (r) => W.stops.find((s) => VZ.region(s.p.x) === r).p;
   // the stop to walk to when the target is in another region: the right bus from Vanadzor, or the one back to it
-  const stopFor = (t) => (reg() ? stopIn(reg()) : W.stops.find((s) => s.to === VZ.region(t.x)).p);
+  const stopFor = () => stopIn(reg() || 1);
   function travel(to, after) {
     const f = $('fade');
     f.classList.add('on');
     busy = { t: 0, secs: 1e9, hours: 0, done: () => {} };
     setTimeout(() => {
-      const dest = to ? stopIn(to) : W.stops.find((s) => s.to === reg()).p;
+      const dest = stopIn(to || 1);
       const dx = dest.x + (to === 1 ? 4 : 0), dz = dest.z + (to === 1 ? 0 : 3);
       if (P.inCar) { settleCar(); C.y = undefined; C.x = dx + 3; C.z = dz; C.h = to === 1 ? 0 : PI / 2; car.position.set(C.x, VZ.ground(C.x, C.z), C.z); }
       P.x = dx; P.z = dz; P.y = VZ.ground(P.x, P.z);
@@ -627,7 +633,7 @@
   }
   function ride(to) {
     if (to === 2 && QUESTS[qi].k === 'nbus') inv.books = 1;
-    travel(to, () => toast(['Vanadzor', 'Paravakar', 'Noyemberyan'][to], ['Back over the pass to Vanadzor.', 'The bus winds down through the forests of Tavush.', 'Down the Debed gorge, past Alaverdi, and up into the hills by the border.'][to]));
+    travel(to, () => toast(['Paravakar', 'Paravakar', 'Noyemberyan'][to], ['', 'The bus winds down through the forests of Tavush.', 'Along the border road through the hills of Tavush to Noyemberyan.'][to]));
   }
   function busStopNear() {
     const o = P.inCar ? C : P;
@@ -784,7 +790,13 @@
     keys[e.code] = true;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (!started) return;
+    if (viewer) { // in view mode only the keys that change what is seen
+      if (e.code === 'KeyK' || e.code === 'Escape') toggleViewer(false);
+      else if (e.code === 'KeyT') fast = !fast; else if (e.code === 'KeyO') changeSeason(); else if (e.code === 'KeyP') changeQuality(); else if (e.code === 'KeyG') VZ.setLang(VZ.getLang() === 'hy' ? 'en' : 'hy'); else if (e.code === 'KeyN') changeSound(); else if (e.code === 'KeyL') toggleMouseLock();
+      return;
+    }
     switch (e.code) {
+      case 'KeyK': toggleViewer(true); break;
       case 'KeyE': case 'KeyF': action(); break;
       case 'KeyM': toggleMap(); break;
       case 'KeyB': { const o = P.inCar ? C : P; addNote(o.x, o.z, [-Math.sin(yaw), -Math.cos(yaw)]); break; }
@@ -792,7 +804,7 @@
       case 'Minus': case 'NumpadSubtract': if ($('bigmap').classList.contains('on')) mapZoom(1 / 1.5); break;
       case 'KeyT': fast = !fast; toast(fast ? 'Time ×20' : 'Normal time', ''); break;
       case 'KeyP': changeQuality(); toast(['Graphics: {0}', QUAL[quality].name], 'Press P to change'); break;
-      case 'KeyO': changeSeason(); toast(season === 'winter' ? 'Winter' : 'Autumn', ''); break;
+      case 'KeyO': changeSeason(); toast(SNAME[season], ''); break;
       case 'KeyV': changeView(); break;
       case 'KeyG': VZ.setLang(VZ.getLang() === 'hy' ? 'en' : 'hy'); break;
       case 'KeyN': changeSound(); toast(AU.on ? 'Sound on' : 'Sound off', ''); break;
@@ -811,7 +823,7 @@
   let dragging = false, lockedOnce = false;
   function look(dx, dy) {
     yaw -= dx * 0.0026 * CAM.sens;
-    pitch = clamp(pitch + dy * 0.0022 * CAM.sens, firstPerson ? -1.2 : -0.25, firstPerson ? 1.2 : 1.25);
+    pitch = clamp(pitch + dy * 0.0022 * CAM.sens, viewer ? 0.03 : firstPerson ? -1.2 : -0.25, viewer ? 1.53 : firstPerson ? 1.2 : 1.25);
     lastMouse = clock.elapsedTime;
   }
   // Mouse stays free: hold the left button and drag to look. L captures it, Esc frees it.
@@ -824,11 +836,19 @@
   addEventListener('mouseup', () => { dragging = false; cvs.classList.remove('dragging'); });
   addEventListener('mousemove', (e) => {
     if (!started || paused) return;
+    if (viewer && document.pointerLockElement !== cvs) { if (e.buttons & 2 || (e.buttons & 1 && e.shiftKey)) look(e.movementX * 1.4, e.movementY * 1.4); else if (e.buttons & 1) viewPan(e.movementX, e.movementY, innerHeight); return; }
     if (document.pointerLockElement === cvs) look(e.movementX, e.movementY);
     else if (dragging && (e.buttons & 1)) look(e.movementX * 1.4, e.movementY * 1.4);
     else if (dragging) { dragging = false; cvs.classList.remove('dragging'); }
   });
-  cvs.addEventListener('wheel', (e) => { camDist = clamp(camDist * (e.deltaY > 0 ? 1.1 : 1 / 1.1), ZMIN, ZMAX); saveCam(); e.preventDefault(); }, { passive: false });
+  const zoomBy = (k) => { if (viewer) viewer.dist = clamp(viewer.dist * k, VMIN, VMAX); else camDist = clamp(camDist * k, ZMIN, ZMAX); };
+  cvs.addEventListener('wheel', (e) => { zoomBy(e.deltaY > 0 ? (viewer ? 1.18 : 1.1) : 1 / (viewer ? 1.18 : 1.1)); if (!viewer) saveCam(); e.preventDefault(); }, { passive: false });
+  cvs.addEventListener('contextmenu', (e) => { if (viewer) e.preventDefault(); });
+  function viewPan(dx, dy, h) { // drag the ground like a map: the spot under the finger stays under it
+    const k = (2 * viewer.dist * Math.tan((camera.fov * PI) / 360)) / Math.max(200, h), ky = k / Math.max(0.35, Math.sin(pitch)); dy *= ky / k;
+    const cs = Math.cos(yaw), sn = Math.sin(yaw);
+    viewer.x -= (cs * dx + sn * dy) * k; viewer.z -= (-sn * dx + cs * dy) * k;
+  }
   let unlockedAt = -9;
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement === cvs) { lockedOnce = true; toast('Mouse captured', 'Press Esc or L to free the mouse', 2500); }
@@ -850,7 +870,7 @@
       wa = clamp(wa + d, -FULL - 20, FULL + 20); wp = [x, y]; joy.x = clamp(wa / FULL, -1, 1); joy.y = 0;
       wheel.firstElementChild.style.transform = `rotate(${wa}deg)`;
     };
-    let jid = null, jc = [0, 0], pinch = 0;
+    let jid = null, jc = [0, 0], pinch = 0, twist = null;
     const stickAt = (x, y) => { jy.style.left = x + 'px'; jy.style.top = y + 'px'; jy.style.bottom = 'auto'; };
     const stickHome = () => { jid = null; joy.x = joy.y = 0; joy.active = touchRun = false; knob.style.transform = jy.style.left = jy.style.top = jy.style.bottom = ''; jy.classList.remove('held', 'run'); wheeling = false; wa = 0; wheel.firstElementChild.style.transform = ''; wheel.classList.remove('held'); };
     releaseStick = stickHome;
@@ -864,20 +884,20 @@
     $('joyzone').addEventListener('touchstart', (e) => {
       if (e.cancelable) e.preventDefault(); if (jid !== null) return;
       const t = e.changedTouches[0], z = SC.rect($('joyzone')), R = jy.offsetWidth / 2, [x, y] = SC.pt(t.clientX, t.clientY);
-      if (P.inCar) { jid = t.identifier; wheeling = joy.active = true; wp = [x, y]; wheel.classList.add('held'); return; }
+      if (P.inCar && !viewer) { jid = t.identifier; wheeling = joy.active = true; wp = [x, y]; wheel.classList.add('held'); return; }
       jid = t.identifier; jc = [Math.max(R + 6, x), clamp(y, z.top + R * 0.6, SC.h - R - 6)]; stickAt(jc[0] - R, jc[1] - R);
       joy.active = true; jy.classList.add('held'); stickTo(x, y);
     }, { passive: false });
-    cvs.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); for (const t of e.changedTouches) eyes.set(t.identifier, SC.pt(t.clientX, t.clientY)); pinch = 0; }, { passive: false });
+    cvs.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); for (const t of e.changedTouches) eyes.set(t.identifier, SC.pt(t.clientX, t.clientY)); pinch = 0; twist = null; }, { passive: false });
     addEventListener('touchmove', (e) => {
       for (const t of e.changedTouches) {
         const [x, y] = SC.pt(t.clientX, t.clientY), p = eyes.get(t.identifier);
         if (t.identifier === jid) { if (wheeling) wheelTo(x, y); else stickTo(x, y); }
-        else if (p) { if (eyes.size === 1 && started && !paused) look((x - p[0]) * 2.2, (y - p[1]) * 2.2); p[0] = x; p[1] = y; }
+        else if (p) { if (eyes.size === 1 && started && !paused) { if (viewer) viewPan(x - p[0], y - p[1], SC.h); else look((x - p[0]) * 2.2, (y - p[1]) * 2.2); } p[0] = x; p[1] = y; }
       }
-      if (eyes.size === 2) { const [m, n] = [...eyes.values()], d = Math.hypot(m[0] - n[0], m[1] - n[1]); if (pinch) camDist = clamp((camDist * pinch) / d, ZMIN, ZMAX); pinch = d; }
+      if (eyes.size === 2) { const [m, n] = [...eyes.values()], d = Math.hypot(m[0] - n[0], m[1] - n[1]); if (pinch) zoomBy(pinch / d); pinch = d; const a = Math.atan2(n[1] - m[1], n[0] - m[0]); if (viewer && twist !== null) { let da = a - twist; if (da > PI) da -= 2 * PI; else if (da < -PI) da += 2 * PI; yaw += da; } twist = a; }
     }, { passive: true });
-    const lift = (e) => { for (const t of e.changedTouches) { if (t.identifier === jid) stickHome(); eyes.delete(t.identifier); pinch = 0; } };
+    const lift = (e) => { for (const t of e.changedTouches) { if (t.identifier === jid) stickHome(); eyes.delete(t.identifier); pinch = 0; twist = null; } };
     addEventListener('touchend', lift); addEventListener('touchcancel', lift);
     const hold = (id, on, off) => {
       const b = $(id), up = (e) => { if (e.cancelable) e.preventDefault(); b.classList.remove('down'); if (off) off(); };
@@ -886,7 +906,7 @@
     };
     hold('tE', () => action()); hold('tJump', () => { touchJump = true; }, () => { touchJump = false; });
     hold('tGas', () => { keys.KeyW = true; }, () => { keys.KeyW = false; }); hold('tBrake', () => { keys.KeyS = true; }, () => { keys.KeyS = false; });
-    hold('tZin', () => { zoomDir = -1; }, () => { zoomDir = 0; saveCam(); }); hold('tZout', () => { zoomDir = 1; }, () => { zoomDir = 0; saveCam(); });
+    hold('tZin', () => { zoomDir = -1; }, () => { zoomDir = 0; if (!viewer) saveCam(); }); hold('tZout', () => { zoomDir = 1; }, () => { zoomDir = 0; if (!viewer) saveCam(); });
     hold('tHorn', () => honk()); hold('tHand', () => { keys.Space = true; }, () => { keys.Space = false; });
     const tap = (id, f) => $(id).addEventListener('click', (e) => { e.stopPropagation(); f(); });
     tap('tRadio', () => { if (P.inCar) radioUI(!$('radio').classList.contains('show')); });
@@ -906,11 +926,40 @@
 
   /* settings in the pause menu: the same things the keys do, for phones and for those who do not read key lists */
   const changeQuality = () => setQuality(QORDER[(QORDER.indexOf(quality) + 1) % QORDER.length], true);
-  const changeSeason = () => { season = season === 'winter' ? 'autumn' : 'winter'; applySeason(); save(); };
+  const SEASONS = ['winter', 'spring', 'summer', 'autumn'], SNAME = { winter: 'Winter', spring: 'Spring', summer: 'Summer', autumn: 'Autumn' }, SDATE = { winter: '{0} · January 1993 · day {1}', spring: '{0} · April 1993 · day {1}', summer: '{0} · July 1993 · day {1}', autumn: '{0} · October 1993 · day {1}' };
+  const changeSeason = () => { season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]; applySeason(); save(); };
   const changeView = () => { firstPerson = !firstPerson; hero.g.visible = !firstPerson && !P.inCar; };
+  function toggleViewer(on) {
+    if (on === !!viewer || (on && busy)) return;
+    releaseStick(); for (const k in keys) keys[k] = false; zoomDir = 0;
+    if (on) { const o = P.inCar ? C : P; viewer = { x: o.x, z: o.z, y: null, dist: 160 }; pitch = 1.05; if (AU.engG) AU.engG.gain.value = 0; if (AU.skidG) AU.skidG.gain.value = 0; }
+    else { viewer = null; pitch = P.inCar ? CAM.tilt : 0.35; }
+    document.body.classList.toggle('viewer', !!viewer); paintViewbar();
+  }
+  // a click or tap in view mode works like a tap on the big map, on the ground under it
+  const vray = new THREE.Raycaster();
+  function viewTap(cx, cy) {
+    const [x, y] = VZ.screen.pt(cx, cy); vray.setFromCamera({ x: (x / VZ.screen.w) * 2 - 1, y: -((y / VZ.screen.h) * 2 - 1) }, camera);
+    const o = vray.ray.origin, d = vray.ray.direction, under = (t) => o.y + d.y * t <= VZ.ground(o.x + d.x * t, o.z + d.z * t);
+    let a = 0, b = 0; for (let t = 1; t < 6000; t += Math.max(1, t * 0.01)) { if (under(t)) { b = t; break; } a = t; } if (!b) return;
+    for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (under(m)) b = m; else a = m; }
+    toggleMark(o.x + d.x * b, o.z + d.z * b, Math.max(2, viewer.dist * 0.04));
+  }
+  {
+    let down = null;
+    cvs.addEventListener('mousedown', (e) => { down = viewer && e.button === 0 && !e.shiftKey ? [e.clientX, e.clientY] : null; });
+    addEventListener('mouseup', (e) => { if (down && viewer && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) viewTap(e.clientX, e.clientY); down = null; });
+    let tdown = null;
+    cvs.addEventListener('touchstart', (e) => { tdown = viewer && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY, performance.now()] : null; }, { passive: true });
+    cvs.addEventListener('touchmove', (e) => { if (tdown && (e.touches.length > 1 || Math.hypot(e.touches[0].clientX - tdown[0], e.touches[0].clientY - tdown[1]) > 10)) tdown = null; }, { passive: true });
+    cvs.addEventListener('touchend', (e) => { const t = e.changedTouches[0]; if (tdown && viewer && performance.now() - tdown[2] < 450 && Math.hypot(t.clientX - tdown[0], t.clientY - tdown[1]) < 10) viewTap(t.clientX, t.clientY); tdown = null; });
+  }
+  function paintViewbar() { $('viewtxt').textContent = VZ.t(isTouch ? 'View mode · one finger moves the town, two fingers zoom and turn, the left thumb turns and tilts' : 'View mode · drag to move the town · right-drag to turn and tilt · wheel zooms · WASD move · Q/E turn · K or Esc to leave'); $('viewExit').textContent = VZ.t('Leave view mode'); }
+  $('viewExit').addEventListener('click', (e) => { e.stopPropagation(); toggleViewer(false); });
   const changeSound = () => { AU.on = !AU.on; if (AU.master) AU.master.gain.value = AU.on ? 0.55 : 0; };
   const OPTS = [
-    [() => ['Graphics: {0}', QUAL[quality].name], changeQuality], [() => (season === 'winter' ? 'Winter' : 'Autumn'), changeSeason], [() => (AU.on ? 'Sound on' : 'Sound off'), changeSound],
+    [() => ['Graphics: {0}', QUAL[quality].name], changeQuality], [() => SNAME[season], changeSeason], [() => (AU.on ? 'Sound on' : 'Sound off'), changeSound],
+    [() => 'View mode: look at the town from above', () => { togglePause(false); toggleViewer(true); }],
     [() => (firstPerson ? 'First-person view' : 'Third-person view'), changeView], [() => (fast ? 'Time ×20' : 'Normal time'), () => { fast = !fast; }],
   ];
   if (VZ.screen.canFull) { OPTS.push([() => (VZ.screen.isFull() ? 'Leave full screen' : 'Full screen'), () => (VZ.screen.isFull() ? VZ.screen.leave() : VZ.screen.full())]); for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => paintOpts()); }
@@ -929,7 +978,7 @@
   const camB = [[() => (CAM.follow ? 'Car camera: follows the car' : 'Car camera: free'), () => { CAM.follow = !CAM.follow; }], [() => 'Reset camera', () => { Object.assign(CAM, CAM0); camDist = 7; }]].map(([l, f]) => {
     const b = document.createElement('button'); b.addEventListener('click', () => { f(); saveCam(); paintOpts(); }); $('camopts').append(b); return [b, l];
   });
-  function paintOpts() { OPTS.forEach(([l], i) => { optB[i].textContent = VZ.t(l()); }); CAMROWS.forEach(([l], i) => { camL[i].textContent = VZ.t(l()); }); camB.forEach(([b, l]) => { b.textContent = VZ.t(l()); }); }
+  function paintOpts() { paintViewbar(); OPTS.forEach(([l], i) => { optB[i].textContent = VZ.t(l()); }); CAMROWS.forEach(([l], i) => { camL[i].textContent = VZ.t(l()); }); camB.forEach(([b, l]) => { b.textContent = VZ.t(l()); }); }
 
   function togglePause(force) {
     if (!started) return;
@@ -951,7 +1000,7 @@
   /* ---------- big map ---------- */
   let mapR = null; // the town chosen on the map; null: the one the player is in
   const mreg = () => mapR ?? reg();
-  const BUS = ['Vanadzor: press “Go by bus”, or walk to the green ring at the bus station.', 'Paravakar: press “Go by bus”, or walk to the green ring on the station square in Vanadzor.', 'Noyemberyan: press “Go by bus”, or walk to the second green ring on the station square in Vanadzor.'];
+  const BUS = ['', 'Paravakar: press “Go by bus”, or walk to the green ring at the Noyemberyan bus station.', 'Noyemberyan: press “Go by bus”, or walk to the green ring at the village bus stop.'];
   const mapCap = () => VZ.t(mreg() !== reg() ? BUS[mreg()] : [isTouch ? '{0}, 1993 · pinch to zoom, drag to move, tap to mark' : '{0}, 1993 · wheel zooms, drag moves, click sets or removes a mark · M closes', ['Vanadzor', 'Paravakar (Tavush)', 'Noyemberyan (Tavush)'][reg()]]);
   function toggleMap() {
     const on = !$('bigmap').classList.contains('on');
@@ -975,13 +1024,19 @@
     MV.cx = wx + (MV.cx - wx) * k; MV.cz = wz + (MV.cz - wz) * k; MV.zoom = nz; drawBigMap();
   }
   /* notes: numbered red points the player leaves to say "change something here"; they stay until deleted */
-  let notes = [], noteTap = false; const NOTES = 'vanadzor93-notes', MAXNOTE = 60;
+  let notes = [], tapMode = 'mark', mapLayer = 'full'; const NOTES = 'vanadzor93-notes', MAXNOTE = 60;
   try { notes = (JSON.parse(localStorage.getItem(NOTES)) || []).filter((m) => m && isFinite(m.x) && isFinite(m.z)).slice(0, MAXNOTE); } catch (e) { /* none */ }
   const saveNotes = () => { try { localStorage.setItem(NOTES, JSON.stringify(notes)); } catch (e) { /* storage off */ } };
-  const noteLine = (m, i) => { const ri = VZ.region(m.x), rg = W.regions[ri], x = Math.round(m.x - rg.cx), z = Math.round(m.z - rg.cz); return '#' + (i + 1) + ' ' + rg.name + ' x=' + x + ' z=' + z + (ri === 1 && VZ.PAR.info ? ' ' + VZ.PAR.info(m.x - rg.cx, m.z - rg.cz, m.f) : ''); };
-  function addNote(wx, wz, f) {
+  // a road under a tap: the nearest piece of road in the map data, in the region's own coordinates
+  const roadNear = (rg, x, z) => { let best = null; (rg.roads || []).forEach((r, i) => { for (let j = 0; j + 1 < r.pts.length; j++) { const [a, b] = [r.pts[j], r.pts[j + 1]], ex = b[0] - a[0], ez = b[1] - a[1], L2 = ex * ex + ez * ez; if (L2 < 0.5) continue; const t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / L2, 0, 1), px = a[0] + ex * t, pz = a[1] + ez * t, d = Math.hypot(x - px, z - pz); if (!best || d < best.d) best = { i, r, d, px, pz, ux: ex / Math.sqrt(L2), uz: ez / Math.sqrt(L2) }; } }); return best; };
+  const compass = (ux, uz) => Math.round(((Math.atan2(ux, -uz) * 180) / Math.PI + 360) % 360); // 0 = north, 90 = east
+  const roadInfo = (rg, m) => { const r = rg.roads && rg.roads[m.road]; if (!r) return ''; const n = roadNear({ roads: [r] }, m.x - rg.cx, m.z - rg.cz);
+    return ' | ROAD #' + m.road + ' class ' + r.k + (r.name ? ' "' + r.name + '"' : '') + ' width ' + r.w + ' m ' + (r.paved ? 'asphalt' : 'dirt') + ' | nearest point x=' + Math.round(n.px) + ' z=' + Math.round(n.pz) + ' heading ' + compass(n.ux, n.uz) + '/' + compass(-n.ux, -n.uz) + ' deg | points ' + r.pts.map((p) => Math.round(p[0]) + ',' + Math.round(p[1])).join(' '); };
+  const noteLine = (m, i) => { const ri = VZ.region(m.x), rg = W.regions[ri], x = Math.round(m.x - rg.cx), z = Math.round(m.z - rg.cz); return '#' + (i + 1) + ' ' + rg.name + ' x=' + x + ' z=' + z + (ri === 1 && VZ.PAR.info ? ' ' + VZ.PAR.info(m.x - rg.cx, m.z - rg.cz, m.f) : '') + (m.road != null ? roadInfo(rg, m) : ''); };
+  const archLine = () => { const A = VZ.PAR.arch && VZ.PAR.arch.get(); return A ? 'ARCH Paravakar x=' + A.x.toFixed(1) + ' z=' + A.z.toFixed(1) + ' road heading ' + compass(Math.sin(A.a), Math.cos(A.a)) + ' deg (a=' + A.a.toFixed(3) + ') posts ' + (A.half * 2).toFixed(1) + ' m apart' + (VZ.PAR.info ? ' ' + VZ.PAR.info(A.x, A.z) : '') : ''; };
+  function addNote(wx, wz, f, road) {
     if (notes.length >= MAXNOTE) { toast('Too many notes', 'Delete some first.'); return; }
-    notes.push({ x: Math.round(wx * 10) / 10, z: Math.round(wz * 10) / 10, f }); saveNotes(); beep(990, 0.08, 'triangle', 0.12);
+    notes.push({ x: Math.round(wx * 10) / 10, z: Math.round(wz * 10) / 10, f, road }); saveNotes(); beep(990, 0.08, 'triangle', 0.12);
     const rg = W.regions[VZ.region(wx)]; toast(['Note {0}', notes.length], ['x {0} · z {1}', Math.round(wx - rg.cx), Math.round(wz - rg.cz)], 2600);
   }
   function toggleNote(wx, wz, pick) {
@@ -989,7 +1044,7 @@
     if (i >= 0) { notes.splice(i, 1); saveNotes(); beep(330, 0.08, 'triangle', 0.1); } else addNote(wx, wz);
     drawBigMap();
   }
-  function notesText() { const o = P.inCar ? C : P; return notes.length ? notes.map(noteLine).join('\n') : noteLine(o, -1).replace('#0', 'me'); }
+  function notesText() { const o = P.inCar ? C : P; return (notes.length ? notes.map(noteLine).join('\n') : noteLine(o, -1).replace('#0', 'me')) + (archLine() ? '\n' + archLine() : ''); }
   const noteBeams = [];
   function updateNotes() {
     const here = reg(); let k = 0;
@@ -1001,18 +1056,37 @@
     for (; k < noteBeams.length; k++) noteBeams[k].visible = false;
   }
   function drawNotes(g, PX, PZ, r, S) {
-    const here = S ? reg() : mreg();
+    const here = S ? reg() : mreg(), rg = W.regions[here];
+    g.lineCap = g.lineJoin = 'round';
+    for (const m of notes) { const r = m.road != null && VZ.region(m.x) === here && rg.roads && rg.roads[m.road]; if (!r) continue; // picked roads, drawn over the map
+      g.strokeStyle = '#06232e'; g.lineWidth = S ? 4 : 7; g.beginPath(); r.pts.forEach((p, j) => g[j ? 'lineTo' : 'moveTo'](PX(rg.cx + p[0]), PZ(rg.cz + p[1]))); g.stroke(); g.strokeStyle = '#2fd6ff'; g.lineWidth = S ? 2 : 4; g.stroke(); }
+    const A = here === 1 && VZ.PAR.arch && VZ.PAR.arch.get(); // the arch: a white bar across the road
+    if (A) { const rx = -Math.cos(A.a), rz = Math.sin(A.a), e = A.half + 0.3, p = [PX(rg.cx + A.x - rx * e), PZ(rg.cz + A.z - rz * e), PX(rg.cx + A.x + rx * e), PZ(rg.cz + A.z + rz * e)], k = Math.max(1, (S ? 4 : 9) / Math.hypot(p[2] - p[0], p[3] - p[1])), mx = (p[0] + p[2]) / 2, my = (p[1] + p[3]) / 2;
+      g.strokeStyle = '#111'; g.lineWidth = S ? 4 : 6; g.beginPath(); g.moveTo(mx + (p[0] - mx) * k, my + (p[1] - my) * k); g.lineTo(mx + (p[2] - mx) * k, my + (p[3] - my) * k); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = S ? 2 : 3; g.stroke(); }
     notes.forEach((m, i) => {
       if (VZ.region(m.x) !== here) return; const x = PX(m.x), y = PZ(m.z); if (S && (x < 0 || y < 0 || x > S || y > S)) return;
       g.fillStyle = '#e0392b'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
       if (!S) { g.fillStyle = '#fff'; g.font = '700 10px "PT Sans", "Noto Sans Armenian", sans-serif'; g.textAlign = 'center'; g.fillText(String(i + 1), x, y + 3.5); }
     });
   }
+  function pickRoad(wx, wz, pick) {
+    const i = notes.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick); if (i >= 0) { notes.splice(i, 1); saveNotes(); beep(330, 0.08, 'triangle', 0.1); drawBigMap(); return; }
+    const rg = W.regions[VZ.region(wx)]; if (!rg.roads) { toast('No road data here', 'Roads can be picked in Paravakar and Noyemberyan.'); return; }
+    const n = roadNear(rg, wx - rg.cx, wz - rg.cz); if (!n || n.d > 40) { toast('No road here', 'Tap closer to a road.'); return; }
+    addNote(wx, wz, null, n.i); toast(['Road {0}', n.i], ['class {0} · width {1} m · Copy notes sends it', n.r.k, n.r.w], 3200); drawBigMap();
+  }
+  function putArch(wx, wz) {
+    if (VZ.region(wx) !== 1 || !VZ.PAR.arch) { toast('The arch is in Paravakar', 'Open the Paravakar tab.'); return; }
+    const rg = W.regions[1], r = VZ.PAR.arch.place(wx - rg.cx, wz - rg.cz); if (!r) return; beep(990, 0.08, 'triangle', 0.12);
+    toast('Arch moved', r.onRoad ? ['Across road {0} · x {1} · z {2}', r.road, Math.round(r.x), Math.round(r.z)] : ['x {0} · z {1}', Math.round(r.x), Math.round(r.z)], 3200); drawBigMap();
+  }
   function toggleMark(wx, wz, pick) {
-    if (noteTap) return toggleNote(wx, wz, pick);
+    if (tapMode === 'note') return toggleNote(wx, wz, pick);
+    if (tapMode === 'road') return pickRoad(wx, wz, pick);
+    if (tapMode === 'arch') return putArch(wx, wz);
     const i = marks.findIndex((m) => Math.hypot(m.x - wx, m.z - wz) < pick);
     if (i >= 0) { marks.splice(i, 1); beep(330, 0.08, 'triangle', 0.1); }
-    else { if (marks.filter((m) => VZ.region(m.x) === mreg()).length >= MAXMARK) marks.splice(marks.findIndex((m) => VZ.region(m.x) === mreg()), 1); marks.push({ x: Math.round(wx), z: Math.round(wz) }); beep(880, 0.08, 'triangle', 0.12); }
+    else { if (marks.filter((m) => VZ.region(m.x) === VZ.region(wx)).length >= MAXMARK) marks.splice(marks.findIndex((m) => VZ.region(m.x) === VZ.region(wx)), 1); marks.push({ x: Math.round(wx), z: Math.round(wz) }); beep(880, 0.08, 'triangle', 0.12); }
     save(); drawBigMap();
   }
   {
@@ -1040,9 +1114,14 @@
     btn('mzMe', () => { if (mreg() !== reg()) showRegion(null); const o = P.inCar ? C : P; MV.cx = o.x; MV.cz = o.z; if (MV.zoom < 2) MV.zoom = 2.5; drawBigMap(); });
     btn('mzClear', () => { marks = marks.filter((m) => VZ.region(m.x) !== mreg()); save(); drawBigMap(); });
     btn('mzClose', toggleMap);
-    const tapText = () => { $('mzTap').textContent = VZ.t(noteTap ? 'Tap adds: note' : 'Tap adds: mark'); $('mzTap').classList.toggle('on', noteTap); };
+    const TAPS = { mark: 'Tap adds: mark', note: 'Tap adds: note', road: 'Tap picks: road', arch: 'Tap puts: arch' };
+    const tapText = () => { $('mzTap').textContent = VZ.t(TAPS[tapMode]); $('mzTap').classList.toggle('on', tapMode !== 'mark'); $('mzTurn').hidden = $('viewTurn').hidden = tapMode !== 'arch'; $('viewTap').textContent = VZ.t(TAPS[tapMode]); $('viewTap').classList.toggle('on', tapMode !== 'mark'); };
     btn('mzNote', () => { const o = P.inCar ? C : P; if (mreg() !== reg()) showRegion(null); addNote(o.x, o.z, [-Math.sin(yaw), -Math.cos(yaw)]); drawBigMap(); });
-    btn('mzTap', () => { noteTap = !noteTap; tapText(); });
+    btn('viewTap', () => $('mzTap').click()); btn('viewTurn', () => $('mzTurn').click());
+    btn('mzTap', () => { const ms = ['mark', 'note', 'road', 'arch']; tapMode = ms[(ms.indexOf(tapMode) + 1) % ms.length]; tapText(); if (tapMode === 'arch' && mreg() !== 1) toast('The arch is in Paravakar', 'Open the Paravakar tab.'); });
+    const LAYERS = { full: 'Map: full', houses: 'Map: houses and roads', roads: 'Map: roads only' }, layerText = () => { $('mzLayer').textContent = VZ.t(LAYERS[mapLayer]); };
+    btn('mzLayer', () => { const ls = Object.keys(LAYERS); mapLayer = ls[(ls.indexOf(mapLayer) + 1) % ls.length]; layerText(); if (mapLayer !== 'full' && !W.regions[mreg()].roads) toast('No road data here', 'Roads can be picked in Paravakar and Noyemberyan.'); drawBigMap(); });
+    btn('mzTurn', () => { if (VZ.PAR.arch) { VZ.PAR.arch.turn(Math.PI / 12); drawBigMap(); } });
     btn('mzCopy', () => {
       const t = notesText(), box = $('notesbox'), ta = $('notesout'); ta.value = t; box.hidden = false; ta.focus(); ta.select();
       const ok = () => { $('notesmsg').textContent = VZ.t('Copied. Paste it into the chat.'); }, no = () => { $('notesmsg').textContent = VZ.t('Select the text and copy it.'); };
@@ -1050,7 +1129,7 @@
     });
     btn('notesDel', () => { notes = []; saveNotes(); $('notesbox').hidden = true; drawBigMap(); });
     btn('notesClose', () => { $('notesbox').hidden = true; });
-    $('notesbox').addEventListener('click', (e) => e.stopPropagation()); VZ.noteTapText = tapText;
+    $('notesbox').addEventListener('click', (e) => e.stopPropagation()); VZ.noteTapText = () => { tapText(); $('mzLayer').textContent = VZ.t({ full: 'Map: full', houses: 'Map: houses and roads', roads: 'Map: roads only' }[mapLayer]); };
     btn('mzGo', () => { // by bus, straight from the map
       const to = mreg(), o = P.inCar ? C : P; if (busy || to === reg()) return;
       toggleMap();
@@ -1099,6 +1178,15 @@
     g.fillStyle = '#ddd6c6'; g.fillRect(0, 0, S, S);
     g.drawImage(rg.map, (x0 - rg.cx + (rg.half || 800)) * ms, (z0 - rg.cz + (rg.half || 800)) * ms, span * ms, span * ms, 0, 0, S, S);
     const PX = (x) => (x - x0) * sc, PZ = (z) => (z - z0) * sc;
+    if (mapLayer !== 'full' && rg.roads) { // a plain map: only the roads, or the roads and the numbered houses
+      g.fillStyle = '#f3efe6'; g.fillRect(0, 0, S, S); g.lineCap = g.lineJoin = 'round';
+      for (const pass of [0, 1]) for (const r of rg.roads) { g.strokeStyle = pass ? (r.paved ? '#ffffff' : '#efe2c4') : r.paved ? '#6f6a62' : '#a8957a'; g.lineWidth = Math.max(pass ? 1.5 : 3, (r.w + (pass ? 0 : 1.6)) * sc); g.beginPath(); r.pts.forEach((p, j) => g[j ? 'lineTo' : 'moveTo'](PX(rg.cx + p[0]), PZ(rg.cz + p[1]))); g.stroke(); }
+      if (sc > 0.9) { g.font = '600 10px "PT Sans", sans-serif'; g.textAlign = 'center'; g.fillStyle = '#1f5f7a'; rg.roads.forEach((r, i) => { const p = r.pts[Math.floor(r.pts.length / 2)], x = PX(rg.cx + p[0]), y = PZ(rg.cz + p[1]); if (x > 0 && x < S && y > 0 && y < S) g.fillText('road ' + i, x, y - 4); }); }
+      if (mapLayer === 'houses' && rg.houses) rg.houses.forEach((p, i) => {
+        g.fillStyle = '#c9b49a'; g.strokeStyle = '#5c4a38'; g.lineWidth = 1; g.beginPath(); p.forEach(([x, z], j) => g[j ? 'lineTo' : 'moveTo'](PX(rg.cx + x), PZ(rg.cz + z))); g.closePath(); g.fill(); g.stroke();
+        if (sc > 1.6) { let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } const x = PX(rg.cx + cx / p.length), y = PZ(rg.cz + cz / p.length); if (x > 0 && x < S && y > 0 && y < S) { g.font = '700 10px "PT Sans", sans-serif'; g.textAlign = 'center'; g.fillStyle = '#2a1d12'; g.fillText(String(i), x, y + 3.5); } }
+      });
+    }
     g.font = '600 12px "PT Sans", "Noto Sans Armenian", sans-serif'; g.textAlign = 'center';
     // a name that would cover another one is left out (its dot stays); zooming in makes room for it
     const used = [], fits = (x, y, w, h) => { if (used.some((u) => x < u[0] + u[2] && x + w > u[0] && y < u[1] + u[3] && y + h > u[1])) return false; used.push([x, y, w, h]); return true; };
@@ -1164,11 +1252,14 @@
   const SKY = {
     winter: { top: CL('#6f8aa6'), hor: CL('#c3ccd4'), dens: 0.0021, cover: 0.62, lit: CL('#e8eaee'), dark: CL('#8a929e') },
     autumn: { top: CL('#4f86bf'), hor: CL('#cdd8e0'), dens: 0.0012, cover: 0.42, lit: CL('#ffffff'), dark: CL('#9aa4b0') },
+    spring: { top: CL('#4a8fd0'), hor: CL('#cfe0ea'), dens: 0.0011, cover: 0.5, lit: CL('#ffffff'), dark: CL('#93a0b0') },
+    summer: { top: CL('#3f84d6'), hor: CL('#d6e2ea'), dens: 0.0009, cover: 0.24, lit: CL('#ffffff'), dark: CL('#a4adb8') },
     nTop: CL('#03050a'), nHor: CL('#121826'), dTop: CL('#3d4a6a'), dHor: CL('#f08a50'),
   };
   function applySeason() {
     const wn = season === 'winter';
     W.paintTerrain(season);
+    for (const f of W.onSeason || []) f(season);
     const rm = W.seasonal.roof;
     rm.map = wn ? null : W.seasonal.roofMap; VZ.setLin(rm.color, wn ? '#e4e8ec' : '#ffffff'); rm.roughness = wn ? 0.75 : 0.85; rm.needsUpdate = true;
     VZ.trees.season(season);
@@ -1213,14 +1304,14 @@
     skyU.time.value = clock.elapsedTime + dayN * 1000;
     // fog matches the horizon as the sky shader draws it (linear, boosted)
     scene.fog.color.copy(tmpC2).convertSRGBToLinear().multiplyScalar(skyU.boost.value);
-    scene.fog.density = S.dens * lerp(1.5, 1, dayF);
+    scene.fog.density = S.dens * lerp(1.5, 1, dayF) * (viewer ? clamp(90 / viewer.dist, 0.22, 1) : 1);
     // sun by day, moon by night
     const L = dayF > 0.02 ? sd : moon;
     sun.intensity = dayF > 0.02 ? dayF * (wn ? 2.6 : 3.2) * (1 - dusk * 0.35) : (1 - dayF) * 0.22;
     VZ.setLin(sun.color, dayF > 0.02 ? '#fff0dc' : '#9fb4e0');
     if (dayF > 0.02) sun.color.lerp(CL('#ff9850').convertSRGBToLinear(), dusk * 0.7);
     // shadow camera follows the player, snapped to shadow-map texels so edges do not shimmer
-    const focus = P.inCar ? C : P;
+    const focus = viewer || (P.inCar ? C : P);
     lf.copy(L).normalize(); lr.crossVectors(UP, lf).normalize(); lu.crossVectors(lf, lr);
     const span = QUAL[quality].span, tex = (span * 2) / sun.shadow.mapSize.x;
     let ax = focus.x * lr.x + focus.z * lr.z, ay = focus.x * lu.x + focus.z * lu.z;
@@ -1614,7 +1705,26 @@
   /* ---------- camera ---------- */
   const ray = new THREE.Raycaster();
   const tgt = new THREE.Vector3(), want = new THREE.Vector3(), dirV = new THREE.Vector3();
+  function viewMove(dt) {
+    const k = (a, b) => (keys[a] || keys[b] ? 1 : 0), f = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), s = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft');
+    if (joy.active) { yaw -= joy.x * dt * 1.6; pitch = clamp(pitch + joy.y * dt * 0.9, 0.03, 1.53); }
+    const sp = Math.max(8, viewer.dist) * 0.9 * (keys.ShiftLeft || keys.ShiftRight || touchRun ? 2.6 : 1) * dt, cs = Math.cos(yaw), sn = Math.sin(yaw);
+    viewer.x += (-sn * f + cs * s) * sp; viewer.z += (-cs * f - sn * s) * sp;
+    yaw += (k('KeyE', 'KeyE') - k('KeyQ', 'KeyQ')) * dt * 1.3;
+    const zi = k('Equal', 'NumpadAdd') || k('PageUp', 'KeyR'), zo = k('Minus', 'NumpadSubtract') || k('PageDown', 'KeyF'); if (zi || zo) viewer.dist = clamp(viewer.dist * Math.exp((zo - zi) * dt * 1.6), VMIN, VMAX);
+    const cx = [0, VZ.SX, VZ.NX][VZ.region(viewer.x)] || 0; viewer.x = clamp(viewer.x, cx - 3400, cx + 3400); viewer.z = clamp(viewer.z, -3400, 3400);
+  }
   function updateCamera(dt) {
+    if (viewer && started) {
+      if (zoomDir) viewer.dist = clamp(viewer.dist * Math.exp(zoomDir * dt * 1.6), VMIN, VMAX);
+      const gy = VZ.ground(viewer.x, viewer.z); viewer.y = viewer.y === null ? gy : lerp(viewer.y, gy, Math.min(1, dt * 4));
+      tgt.set(viewer.x, viewer.y + 1.5, viewer.z);
+      dirV.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      want.copy(tgt).addScaledVector(dirV, viewer.dist); want.y = Math.max(want.y, VZ.ground(want.x, want.z) + 2);
+      camera.position.lerp(want, Math.min(1, dt * 10)); camera.lookAt(tgt);
+      if (Math.abs(camera.fov - CAM.fov) > 0.05) { camera.fov = lerp(camera.fov, CAM.fov, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
+      return;
+    }
     if (!started) {
       const t = clock.elapsedTime * 0.05;
       camera.position.set(Math.sin(t) * 300, 120, -60 + Math.cos(t) * 300);
@@ -1661,7 +1771,7 @@
     if (hudT < 0.15) return;
     hudT = 0;
     $('clock').textContent = fmt(tod);
-    $('date').textContent = VZ.t([season === 'winter' ? '{0} · January 1993 · day {1}' : '{0} · October 1993 · day {1}', REGION[reg()], dayN]);
+    $('date').textContent = VZ.t([SDATE[season], REGION[reg()], dayN]);
     $('power').className = power ? 'on' : '';
     $('power').querySelector('span').textContent = VZ.t(power ? 'Electricity on' : ['No electricity · next {0}:00', String(nextPower()).padStart(2, '0')]);
     const o = P.inCar ? C : P;
@@ -1671,7 +1781,7 @@
     else if (questNear()) hint = questNear().hint;
     else if (petrolNear()) hint = 'E — fill the tank';
     else if (carFirst()) hint = carFirst() === fleet[0] ? 'E — drive the Zhiguli' : 'E — get in the car';
-    else if (!P.inCar && busStopNear()) hint = ['E — bus to Vanadzor', 'E — bus to Paravakar', 'E — bus to Noyemberyan'][busStopNear().to];
+    else if (!P.inCar && busStopNear()) hint = ['', 'E — bus to Paravakar', 'E — bus to Noyemberyan'][busStopNear().to];
     else if (P.inCar) hint = 'E — get out · R — radio · [ ] — change song · H — horn';
     else if (carNear()) hint = carNear() === fleet[0] ? 'E — drive the Zhiguli' : 'E — get in the car';
     $('fuel').querySelector('b').style.width = `${Math.round(fuel * 100)}%`;
@@ -1714,7 +1824,7 @@
   }
 
   /* ---------- automatic quality: step down if the frame rate is too low ---------- */
-  let aqT = 0, aqN = 0, aqWait = 2, aqCeil = 1, aqLow = 0;
+  let aqT = 0, aqN = 0, aqWait = 2, aqCeil = 1, aqLow = 0, aqResize = false, aqUp = 0;
   function autoQuality(dt) {
     if (!started || paused || document.hidden) return;
     aqWait -= dt; if (aqWait > 0) return;
@@ -1722,9 +1832,9 @@
     if (aqT < 1.2) return;
     const fps = aqN / aqT; aqT = 0; aqN = 0;
     if (QUAL[quality].retro) return;
-    aqCeil = Math.min(1, aqCeil + 0.01); // forget old slow spots little by little
-    if (fps < 31 && resScale > 0.7) { aqCeil = resScale * 0.97; resScale = Math.max(0.7, resScale * clamp(Math.sqrt(fps / 36), 0.85, 0.96)); resize(); aqWait = 0.6; aqLow = 0; }
-    else if (fps > 42 && resScale < aqCeil) { resScale = Math.min(aqCeil, resScale * 1.06); resize(); aqWait = 1.5; }
+    aqCeil = Math.min(1, aqCeil + 0.002); aqUp += 1.2; // forget old slow spots, slowly
+    if (fps < 34 && resScale > 0.55) { aqCeil = resScale * 0.97; resScale = Math.max(0.55, resScale * clamp(Math.sqrt(fps / 40), 0.8, 0.95)); aqResize = true; aqWait = 2; aqLow = 0; aqUp = 0; }
+    else if (fps > 50 && resScale < aqCeil - 0.03 && aqUp > 20) { resScale = Math.min(aqCeil, resScale * 1.06); aqResize = true; aqWait = 2; aqUp = 0; } // back up only after 20 calm seconds
     else if (fps < 24 && ++aqLow > 3 && !qualityPinned) {
       const i = QORDER.indexOf(quality); aqLow = 0;
       if (i < 2) { setQuality(QORDER[i + 1], false); aqCeil = 1; aqWait = 2; toast(['Graphics: {0}', QUAL[quality].name], [isTouch ? 'Lowered automatically ({0} fps). Choose it in the menu.' : 'Lowered automatically ({0} fps). Press P to choose.', Math.round(fps)]); }
@@ -1738,7 +1848,8 @@
     const dt = Math.min(0.05, clock.getDelta());
     const active = started && !paused;
     if (paused) { draw(); return; } // the whole world stands still while paused
-    if (active) {
+    if (active && viewer) { tod += (dt / 60) * (fast ? 20 : 1); if (tod >= 24) { tod -= 24; dayN++; } viewMove(dt); }
+    else if (active) {
       if (qTimer > 0 && !busy) { qTimer -= dt; if (qTimer <= 0) { qTimer = 0; QUESTS[qi].fail(); } }
       tod += (dt / 60) * (fast ? 20 : 1);
       if (busy) {
@@ -1755,6 +1866,7 @@
     if (!P.inCar) { car.position.y = VZ.ground(C.x, C.z); }
     updateTraffic(dt);
     VZ.updateLife(dt, camera.position, tod, season);
+    { const o = viewer || (P.inCar ? C : P); VZ.PAR.update(o.x, o.z, viewer && viewer.dist > 160 ? 'low' : quality); }
     updateSquads(dt);
     updateCousin(dt);
     updateStrays(dt);
@@ -1786,6 +1898,7 @@
   }
   function draw() {
     renderer.shadowMap.autoUpdate = false; if (shadowTick++ % 2 === 0) renderer.shadowMap.needsUpdate = true; // sun shadows every other frame
+    if (aqResize) { aqResize = false; resize(); }
     VZ.FX.render(scene, camera, { exposure, bloom: 0.55, threshold: 1.1, rays: sunRay.k, sun: sunScreen, rayCol: sunRay.col, time: clock.elapsedTime, retro: !!QUAL[quality].retro });
   }
 
@@ -1807,7 +1920,7 @@
     e.target.value = ''; e.target.blur();
   });
 
-  VZ.debug = { P, fleet, get W() { return W; }, finishWait() { if (busy) busy.t = busy.secs; }, get cousin() { return !!cousin; }, setQuality, get quality() { return quality; }, get resScale() { return resScale; }, get C() { return C; }, get tod() { return tod; }, set tod(v) { tod = v; }, setQuest, get qi() { return qi; }, inv, look(y, p) { yaw = y; pitch = p; }, get fuel() { return fuel; }, set fuel(v) { fuel = v; }, get timer() { return qTimer; }, set timer(v) { qTimer = v; }, QUESTS, act: () => action(), pause: (v) => togglePause(v), get walkers() { return walkers; }, get marks() { return marks; }, MV, season(s) { season = s; applySeason(); } };
+  VZ.debug = { P, fleet, get W() { return W; }, finishWait() { if (busy) busy.t = busy.secs; }, get cousin() { return !!cousin; }, setQuality, get quality() { return quality; }, get resScale() { return resScale; }, get C() { return C; }, get tod() { return tod; }, set tod(v) { tod = v; }, setQuest, get qi() { return qi; }, inv, look(y, p) { yaw = y; pitch = p; }, get fuel() { return fuel; }, set fuel(v) { fuel = v; }, get timer() { return qTimer; }, set timer(v) { qTimer = v; }, QUESTS, act: () => action(), pause: (v) => togglePause(v), get walkers() { return walkers; }, get marks() { return marks; }, MV, season(s) { season = s; applySeason(); }, viewer: (on) => toggleViewer(on), get view() { return viewer; }, notesText: () => notesText(), get notes() { return notes; }, get scene() { return scene; } };
 
   /* ---------- language: repaint what is not refreshed on every tick ---------- */
   let startKey = 'Building the city…';
@@ -1826,10 +1939,23 @@
   /* ---------- boot ---------- */
   function boot() {
     W = VZ.buildWorld(scene);
+    { // Vanadzor is no longer part of the game: everything that stands wholly in it leaves the scene, so it costs nothing each frame
+      const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), inV = (x) => Math.abs(x) < 12000;
+      const whole = (o) => { // true: all of it lies in the old city
+        if (o.isLight || o.isCamera || o.frustumCulled === false) return false;
+        if (o.isInstancedMesh) { if (!o.count) return false; for (let i = 0; i < o.count; i += Math.max(1, Math.floor(o.count / 40))) { o.getMatrixAt(i, m4); v.setFromMatrixPosition(m4).applyMatrix4(o.matrixWorld); if (!inV(v.x)) return false; } return true; }
+        if (o.isMesh || o.isLine || o.isPoints) { const g = o.geometry; if (!g) return false; if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere; if (!b || !(b.radius < 9000)) return false; v.copy(b.center).applyMatrix4(o.matrixWorld); return inV(v.x - b.radius) && inV(v.x + b.radius) && o.children.every(whole); }
+        if (o.children.length) return inV(v.setFromMatrixPosition(o.matrixWorld).x) && o.children.every(whole);
+        return false;
+      };
+      scene.updateMatrixWorld(true); let gone = 0;
+      for (const o of [...scene.children]) if (whole(o)) { scene.remove(o); gone++; }
+      VZ.lod = VZ.lod.filter((l) => l.o.parent || !inV(l.x ?? l.o.position.x)); W.goneV = gone;
+    }
     W.seasonal.roofMap = W.seasonal.roof.map; W.seasonal.sideMap = W.seasonal.side.map; W.seasonal.noyMap = W.seasonal.noyWalk.map;
     buildGrid();
     scene.add(hero.g);
-    car = VZ.makeCar('vaz2106', '#c9b98a', true, { steer: true, driver: true }); car.userData.driver.g.visible = false;
+    car = VZ.makeCar('vaz2106', '#ed9224', true, { steer: true, driver: true, plate: '59 SL 868' }); // the orange 2106 car.userData.driver.g.visible = false;
     car.rotation.order = 'YXZ';
     scene.add(car);
     spot = new THREE.SpotLight(0xfff0c8, 0, 60, 0.55, 0.6, 1.2);
@@ -1853,9 +1979,15 @@
       const ring = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.6, 40).rotateX(-PI / 2), g(0.75)), beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 26, 10, 1, true), g(0.35));
       ring.position.set(s.p.x, y + 0.25, s.p.z); beam.position.set(s.p.x, y + 13, s.p.z); scene.add(ring, beam);
     }
-    if (startR) { const s = stopIn(startR); P.x = s.x + (startR === 1 ? 4 : 0); P.z = s.z + (startR === 1 ? 0 : 2); }
+    const A0 = startR === 1 && VZ.PAR.arch && VZ.PAR.arch.get();
+    if (A0) { // outside the village, 16 m before the arch, looking at it: the side of the arch that is farther from the middle of the village
+      const ux = Math.sin(A0.a), uz = Math.cos(A0.a), hs = W.regions[1].houses || [], n = hs.length || 1; let mx = 0, mz = 0; for (const p of hs) { mx += p[0][0] / n; mz += p[0][1] / n; }
+      const sd = (mx - A0.x) * ux + (mz - A0.z) * uz > 0 ? -1 : 1, dx = -ux * sd, dz = -uz * sd; // (dx, dz): from the player towards the arch
+      P.x = VZ.SX + A0.x + ux * sd * 16; P.z = A0.z + uz * sd * 16; yaw = startYaw = Math.atan2(-dx, -dz); pitch = 0.1; camDist = Math.max(camDist, 8); A0.face = Math.atan2(dx, dz);
+      C.x = P.x + dz * 3.2 - dx * 1.5; C.z = P.z - dx * 3.2 - dz * 1.5; C.h = A0.face; C.y = undefined; car.position.set(C.x, VZ.ground(C.x, C.z), C.z); car.rotation.set(0, C.h, 0); } // the car waits beside the player, nose to the arch
+    else if (startR) { const s = stopIn(startR); P.x = s.x + (startR === 1 ? 4 : 0); P.z = s.z + (startR === 1 ? 0 : 2); }
     hero.g.position.set(P.x, VZ.ground(P.x, P.z), P.z);
-    hero.g.rotation.y = 0;
+    hero.g.rotation.y = A0 ? A0.face : 0;
     $('start').disabled = false;
     startKey = had && qi > 0 ? 'Continue' : 'Start'; paintStart();
     clock.start();
@@ -1869,7 +2001,7 @@
     $('hud').classList.add('on');
     if (isTouch) $('touch').classList.add('on');
     initAudio();
-    yaw = PI; pitch = 0.3; P.face = 0;
+    yaw = startYaw === null ? PI : startYaw; pitch = startYaw === null ? 0.3 : 0.1; P.face = 0;
     P.y = VZ.ground(P.x, P.z);
     camera.position.set(P.x, P.y + 8, P.z - 6);
     const q = QUESTS[qi];

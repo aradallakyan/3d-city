@@ -33,7 +33,12 @@ Positions and sizes are true to scale. It is today's map: some buildings may be 
 `js/par-data.js` is made by `python tools/build-paravakar.py` from two files in the project folder: `paravaqar.geojson` (OpenStreetMap: buildings, roads, woods; © OpenStreetMap contributors, ODbL)
 and `output_hh.tif` (ground heights, 133 × 134 samples). Outlines, roads and heights are true to scale; the land beyond the mapped rectangle is invented.
 The map names no buildings there, so the school, the village council, the shop and the farm are simply the largest outlines, and aunt Anahit's house, the border post, the stone, the flock and the cross are placed for the tasks.
-Storey counts, wall colours, fences and garden trees are invented.
+Storey counts, wall colours and fences are invented.
+
+`js/par-land.js` is made by `python tools/build-par-land.py <aerial.jpg> <osm.json>` (the two downloads are described at the top of the tool).
+From an aerial picture of the same rectangle it keeps two numbers for every 6 m square: how bright the ground is and how much of it is under trees.
+The game paints the ground from that (plots, dry grass, bare slopes) and plants trees where the picture has them.
+The reservoir outline, the dam, the river, the cemeteries, the power line and the spring are from OpenStreetMap. Tree kinds, grass, rocks and the snow cover are invented.
 
 ## Phones and tablets
 
@@ -47,7 +52,7 @@ Tap the round map or the task to open it. Graphics, season, sound, view and time
 - `js/screen.js` landscape layout and touch coordinates
 
 - `js/noyemberyan.js` builds Noyemberyan from that data
-- `js/par-data.js`, `js/paravakar.js` Paravakar: the data and the code that builds the village from it
+- `js/par-data.js`, `js/par-land.js`, `js/paravakar.js` Paravakar: the data and the code that builds the village from it
 
 - `js/util.js` terrain, noise, procedural textures
 - `js/world.js` the base world; `js/extras.js` landmarks and 1993 details added on top of it

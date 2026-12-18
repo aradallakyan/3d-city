@@ -100,10 +100,69 @@
 
   // bridges: filled in by world.js — [{x0,x1,z0,z1}]
   VZ.bridges = [];
+  /* ---------- level roads: the surface is flat from edge to edge (no sideways tilt), at the height of the highest ground under it,
+     with an earth bank (1 : 1.5) down to the ground wherever it stands above it. The ground under people and cars follows them. ---------- */
+  const deck = new Map(), DK = (i, j) => (i + 50000) * 1e5 + (j + 50000);
+  VZ.deckAt = (x, z) => {
+    const L = deck.get(DK(Math.floor(x / 4), Math.floor(z / 4))); if (!L) return -1e9; let best = -1e9;
+    let on = 1e9, yOn = 0; // on a road: the height of the nearest centre line, which has no steps where two pieces join
+    for (const s of L) { const ex = s[3] - s[0], ez = s[4] - s[1], l2 = ex * ex + ez * ez || 1; let t = ((x - s[0]) * ex + (z - s[1]) * ez) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const d = Math.hypot(x - s[0] - ex * t, z - s[1] - ez * t), y = s[2] + (s[5] - s[2]) * t;
+      if (d <= s[6]) { if (d < on) { on = d; yOn = y; } } else { const h = y - (d - s[6]) / 1.5; if (h > best) best = h; } }
+    if (on < 1e9) return yOn;
+    return best;
+  };
+  // round the corners of a road: each corner is cut a few metres back, three times over (6, 3, 1.5 m), so bends become curves
+  VZ.smoothLine = (p, cut = 6) => {
+    for (let it = 0; it < 3; it++, cut /= 2) {
+      if (p.length < 3) return p;
+      const o = [p[0]];
+      for (let i = 1; i + 1 < p.length; i++) {
+        const a = p[i - 1], v = p[i], b = p[i + 1], la = Math.hypot(v[0] - a[0], v[1] - a[1]) || 1, lb = Math.hypot(b[0] - v[0], b[1] - v[1]) || 1;
+        const turn = Math.abs(Math.atan2((v[0] - a[0]) * (b[1] - v[1]) - (v[1] - a[1]) * (b[0] - v[0]), (v[0] - a[0]) * (b[0] - v[0]) + (v[1] - a[1]) * (b[1] - v[1])));
+        if (turn < 0.05) { o.push(v); continue; }
+        const ka = Math.min(0.25, cut / la), kb = Math.min(0.25, cut / lb);
+        o.push([v[0] - (v[0] - a[0]) * ka, v[1] - (v[1] - a[1]) * ka], [v[0] + (b[0] - v[0]) * kb, v[1] + (b[1] - v[1]) * kb]);
+      }
+      o.push(p[p.length - 1]); p = o;
+    }
+    return p;
+  };
+  // o: { pts: local [x, z] centre line, w: width, span: width over which the ground is read (default w), mat, bank: material for the banks,
+  //      lift, uw: metres per texture repeat along, tileU: repeat across too, h: local ground height, X: local → world x, scene, step }
+  VZ.flatRoad = function (o) {
+    const { w, h, X } = o, span = o.span || w, st = o.step || 4, hw = w / 2, P = [];
+    for (let i = 0; i < o.pts.length - 1; i++) { const [ax, az] = o.pts[i], [bx, bz] = o.pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / st)); for (let k = 0; k < n; k++) P.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]); }
+    P.push(o.pts[o.pts.length - 1]); if (P.length < 2) return;
+    // the direction along the road, flat (y = 0): the width runs square to it, also flat
+    const Dr = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+    const Y = P.map((p, i) => { const [dx, dz] = Dr[i]; let m = -1e9; for (const a of [-st / 2, 0, st / 2]) for (let s = -span / 2; s <= span / 2 + 1e-6; s += Math.max(0.8, span / 8)) m = Math.max(m, h(p[0] + dx * a - dz * s, p[1] + dz * a + dx * s)); return m + o.lift; });
+    const G = Y.slice(); // the road may never go under the ground
+    for (let pass = 0; pass < 8; pass++) { const S = Y.slice(); for (let i = 0; i < Y.length; i++) { let s = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(Y.length - 1, i + 3); j++) { s += S[j]; n++; } Y[i] = Math.max(G[i], s / n); } } // smooth rises and falls
+    if (o.pins) P.forEach((p, i) => { for (const J of o.pins) { const d = Math.hypot(p[0] - J.x, p[1] - J.z); if (d < J.r + 16) { const k = VZ.ss(J.r, J.r + 16, d); Y[i] = VZ.lerp(J.y + o.lift, Y[i], k); if (k > 0) Y[i] = Math.max(Y[i], VZ.lerp(J.y + o.lift, G[i], k)); } } }); // roads that meet come in at the same height
+    const m = Math.max(2, Math.ceil(w / 2.4) + 1), pos = [], uv = [], idx = [], bp = [], bu = [], bi = []; let len = 0;
+    P.forEach((p, i) => {
+      const [dx, dz] = Dr[i], rx = -dz, rz = dx, y = Y[i]; if (i) len += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]);
+      for (let k = 0; k < m; k++) { const of = (k / (m - 1) - 0.5) * w; pos.push(X(p[0] + rx * of), y, p[1] + rz * of); uv.push(o.tileU ? (k / (m - 1)) * (w / o.uw) : k / (m - 1), len / (o.uw || 16)); if (i && k) { const v = i * m + k; idx.push(v - m - 1, v - m, v - 1, v - m, v, v - 1); } }
+      for (const s of [-1, 1]) { // the bank on this side
+        const ex = p[0] + rx * hw * s, ez = p[1] + rz * hw * s; let d = 0.4, ox = ex, oz = ez;
+        for (; d < 9; d += 0.4) { ox = ex + rx * d * s; oz = ez + rz * d * s; if (y - d / 1.5 <= h(ox, oz)) break; }
+        const b = bp.length / 3; bp.push(X(ex), y - 0.03, ez, X(ox), Math.max(h(ox, oz) - 0.2, y - d / 1.5), oz); bu.push(ex / 7, ez / 7, ox / 7, oz / 7);
+        if (i) { const q = b - 4; bi.push(q, q + 1, b, q + 1, b + 1, b); }
+      }
+    });
+    for (let i = 0; i + 1 < P.length; i++) { // for the ground under feet and wheels
+      const s = [X(P[i][0]), P[i][1], Y[i], X(P[i + 1][0]), P[i + 1][1], Y[i + 1], hw], r = hw + 4;
+      for (let a = Math.floor((Math.min(s[0], s[3]) - r) / 4); a <= Math.floor((Math.max(s[0], s[3]) + r) / 4); a++) for (let b = Math.floor((Math.min(s[1], s[4]) - r) / 4); b <= Math.floor((Math.max(s[1], s[4]) + r) / 4); b++) { const k = DK(a, b); let L = deck.get(k); if (!L) deck.set(k, (L = [])); L.push(s); }
+    }
+    const mk = (p, u, ix, mat, up) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals(); if (up) { const n = g.attributes.normal; if (n.getY(0) < 0) for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); } const me = new THREE.Mesh(g, mat); me.receiveShadow = true; o.scene.add(me); };
+    mk(pos, uv, idx, o.mat, true); if (o.bank) mk(bp, bu, bi, o.bank, false);
+  };
+
   VZ.ground = (x, z) => {
-    for (const b of VZ.bridges) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return b.y ?? 0.1;
+    for (const b of VZ.bridges) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) { if (!b.f) return b.y ?? 0.1; const y = b.f(x, z); if (y !== null) return y; } // f: a bridge that is not a plain box
     const h = VZ.height(x, z);
-    if (x > 12000) return Math.max(h, VZ.PAR.ice(x - VZ.SX, z)); // the frozen reservoir of Paravakar
+    if (x > 12000) return Math.max(h, VZ.PAR.ice(x - VZ.SX, z), VZ.deckAt(x, z)); // the frozen reservoir of Paravakar, the roads
+    if (x < -12000) return Math.max(h, -1.05, VZ.deckAt(x, z));
     return Math.max(h, -1.05);
   };
 

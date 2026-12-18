@@ -271,3 +271,11 @@ html.small #bigc { width: calc(var(--h) - 62px); height: calc(var(--h) - 62px); 
 #touch.car #tHand { --s: 60px; --r: 206px; --b: 22px; }
 html.touch #hud.car #hint { max-width: calc(100% - 2 * (var(--sr) + 275px * var(--k))); }
 html.small #mapbtn button { min-height: 34px !important; } html.small #mapbtn2 button { min-height: 28px; font-size: 11px; line-height: 1.1; }
+
+/* view mode: nothing on screen but the town, a line of help and the way out */
+#viewbar { display: none; }
+body.viewer #viewbar { display: flex; position: fixed; left: 50%; top: calc(var(--st, 0px) + 10px); transform: translateX(-50%); z-index: 30; align-items: center; gap: 12px; max-width: calc(100% - 140px); padding: 6px 6px 6px 14px; border-radius: 8px; background: rgba(20, 18, 16, 0.6); color: #f3ebdd; font-size: 13px; line-height: 1.3; }
+body.viewer #viewbar button { flex: none; min-height: 0; padding: 7px 12px; font-size: 13px; }
+body.viewer #hud > :not(#touch), body.viewer #touch > :not(#joyzone):not(#joy):not(#tZin):not(#tZout) { display: none !important; }
+body.viewer #touch #joy { display: block; }
+body.viewer #viewbar button.on { background: #b3362a; border-color: #ff9a8c; color: #fff; }

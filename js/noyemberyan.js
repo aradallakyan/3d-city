@@ -86,13 +86,24 @@
       const n = g.attributes.normal; if (n.getY(0) < 0) for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
       const me = new THREE.Mesh(g, mat); me.receiveShadow = true; scene.add(me);
     }
+    const bankN = c.lam({ map: c.T.ground, color: '#8a7a62', roughness: 1, bump: 1.4, side: THREE.DoubleSide });
+    (W.onSeason = W.onSeason || []).push((se) => VZ.setLin(bankN.color, se === 'winter' ? '#d6d9dc' : '#8a7a62'));
     const roads = D.r.map(([k, lanes, surf, name, f]) => {
-      const pts = pairs(f), w = k === 0 && lanes >= 4 ? 12 : k === 0 && lanes === 1 ? 6 : WIDTH[k];
-      return { k, w, name, pts, paved: k < 2 || surf === 1 || (k === 2 && surf === 0 && !!name) };
+      const raw = pairs(f), pts = VZ.smoothLine(raw), w = k === 0 && lanes >= 4 ? 12 : k === 0 && lanes === 1 ? 6 : WIDTH[k];
+      return { k, w, name, raw, pts, paved: k < 2 || surf === 1 || (k === 2 && surf === 0 && !!name) };
     });
+    // crossroads: the map's points that more than one road passes through; all the roads there come in at one height
+    const joins = [];
+    { const seen = new Map();
+      for (const r of roads) for (const p of new Set(r.raw.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)))) { if (!seen.has(p)) seen.set(p, []); seen.get(p).push(r); }
+      for (const [key, rs] of seen) { if (rs.length < 2) continue; const [x, z] = key.split(',').map(Number), rad = Math.max(...rs.map((r) => r.w / 2)) * 1.25; let y = -1e9;
+        for (let a = 0; a < 12; a++) for (const d of [0, rad * 0.5, rad]) y = Math.max(y, hN(x + Math.cos(a * 0.5236) * d, z + Math.sin(a * 0.5236) * d));
+        joins.push({ x, z, y, r: rad }); } }
     for (const r of roads) {
-      if (r.k === 0 && r.pts.every((p) => p[1] > -640 && p[1] < 960)) ribbon(r.pts, r.w + 5, walk, 0.07, 3);
-      ribbon(r.pts, r.w, r.paved ? asph : dirt, 0.17 - r.k * 0.015, r.paved ? 0 : 5);
+      const pins = joins.filter((J) => r.raw.some((q) => Math.abs(q[0] - J.x) < 0.06 && Math.abs(q[1] - J.z) < 0.06));
+      const side = r.k === 0 && r.pts.every((p) => p[1] > -640 && p[1] < 960), span = side ? r.w + 5 : r.w; // the pavements share the road's level
+      if (side) VZ.flatRoad({ pts: r.pts, w: r.w + 5, span, mat: walk, bank: bankN, lift: 0.07, uw: 3, tileU: true, h: hN, X, scene, step: 3, pins });
+      VZ.flatRoad({ pts: r.pts, w: r.w, span, mat: r.paved ? asph : dirt, bank: side ? null : bankN, lift: 0.17 - r.k * 0.015, uw: r.paved ? 0 : 5, tileU: !r.paved, h: hN, X, scene, step: 3, pins });
       for (const [x, z] of resample(r.pts, 1.5)) for (let a = -r.w / 2 - 0.6; a <= r.w / 2 + 0.6; a += 1.5) for (let b = -r.w / 2 - 0.6; b <= r.w / 2 + 0.6; b += 1.5) taken.set(ck(x + a, z + b), 1);
     }
 
@@ -351,7 +362,7 @@
       D.poly.wood.forEach((f) => poly(f, 'rgba(96,124,72,0.42)')); D.poly.park.forEach((f) => poly(f, '#a9c48a')); D.poly.cemetery.forEach((f) => poly(f, '#b4bfa0')); D.poly.industrial.forEach((f) => poly(f, '#cbbfb0')); poly(D.poly.pitch[0], '#9cc27e');
       for (const pass of [0, 1]) for (const r of roads.slice().sort((a, b) => b.k - a.k)) { g.strokeStyle = pass ? (r.k === 0 ? '#ffe2a0' : '#ffffff') : '#9a9286'; g.lineWidth = Math.max(1.5, (r.w + (pass ? 0 : 2.6)) * sc); g.lineJoin = g.lineCap = 'round'; g.beginPath(); r.pts.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](P(x), P(z))); g.stroke(); }
       for (const b of list) poly(b.p, b.o.key || b.kind.startsWith('p') || b.kind === 'church' ? '#c08a6a' : '#a99c88');
-      W.regions[2] = { cx: NX, cz: 0, half, name: 'Noyemberyan', map: cn, scale: sc };
+      W.regions[2] = { cx: NX, cz: 0, half, name: 'Noyemberyan', map: cn, scale: sc, roads, houses: list.map((b) => (Array.isArray(b.p[0]) ? b.p : pairs(b.p))) };
     }
   };
 })();

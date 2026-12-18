@@ -291,7 +291,7 @@
     // non-uniform grid: ~6 m cells near the centre, ~40 m on the distant ranges
     const terrains = [];
     T.ground.repeat.set(1, 1);
-    function buildTerrain(cx, cz, half, SEG, dirtZone, warpFn) {
+    function buildTerrain(cx, cz, half, SEG, dirtZone, warpFn, mat) {
       const WA = 3 * SEG, WB = half - WA;
       const warp = warpFn || ((u) => u * (WA + WB * u * u));
       const tg = new THREE.PlaneGeometry(2, 2, SEG, SEG);
@@ -310,7 +310,7 @@
         const idx = [], bx = new THREE.Box3(), v = new THREE.Vector3(), r0 = Math.round(a * st), r1 = Math.round((a + 1) * st), c0 = Math.round(b * st), c1 = Math.round((b + 1) * st);
         for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) { const k = (r * SEG + c) * 6; for (let i = 0; i < 6; i++) { const q = src[k + i]; idx.push(q); bx.expandByPoint(v.set(tp.getX(q), tp.getY(q), tp.getZ(q))); } }
         const g = new THREE.BufferGeometry(); for (const n in tg.attributes) g.setAttribute(n, tg.attributes[n]); g.setIndex(idx); g.boundingSphere = bx.getBoundingSphere(new THREE.Sphere());
-        const m = new THREE.Mesh(g, terrMat); m.receiveShadow = true; mesh.add(m);
+        const m = new THREE.Mesh(g, mat || terrMat); m.receiveShadow = true; mesh.add(m);
       }
       scene.add(mesh);
       const tn = new Float32Array(tp.count);
@@ -338,6 +338,7 @@
             const m = ss(4, 40, y);
             r = VZ.lerp(0.45 + n * 0.12, 0.27, m); g = VZ.lerp(0.43 + n * 0.1, 0.34, m); b = VZ.lerp(0.26, 0.19, m);
             if (forestLine) { r = VZ.lerp(r, 0.3 + n * 0.1, forestLine); g = VZ.lerp(g, 0.36 + n * 0.08, forestLine); b = VZ.lerp(b, 0.17, forestLine); }
+            if (season === 'spring') { r = VZ.lerp(r, 0.3 + n * 0.08, 0.7); g = VZ.lerp(g, 0.47 + n * 0.08, 0.7); b = VZ.lerp(b, 0.18, 0.7); } else if (season === 'summer') { r = VZ.lerp(r, 0.4 + n * 0.1, 0.6); g = VZ.lerp(g, 0.45 + n * 0.07, 0.6); b = VZ.lerp(b, 0.2, 0.6); }
             const alp = ss(420, 620, y);
             r = VZ.lerp(r, 0.5 + n * 0.1, alp); g = VZ.lerp(g, 0.46 + n * 0.08, alp); b = VZ.lerp(b, 0.3, alp);
             const rock = Math.max(steep * 0.85, ss(560, 760, y) * 0.6);
@@ -983,7 +984,7 @@
     VZ.placeLife(W, scene, IL, collider);
     VZ.buildNoy(ctx());
     VZ.buildPar(ctx());
-    W.stops = [{ p: W.poi.busV, to: 1 }, { p: W.poi.busVN, to: 2 }, { p: W.poi.busS, to: 0 }, { p: W.poi.busN, to: 0 }]; // where the buses go
+    W.stops = [{ p: W.poi.busS, to: 2 }, { p: W.poi.busN, to: 1 }]; W.pois = W.pois.filter((p) => VZ.region(p.x) !== 0); // where the buses go
     flush();
     for (const m of IL.ao.meshes || []) { m.renderOrder = 2; m.receiveShadow = false; }
     VZ.trees.build(scene);

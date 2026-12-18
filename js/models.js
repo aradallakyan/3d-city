@@ -132,14 +132,14 @@
   };
   // Soviet-Armenian number plates
   const plateMats = [];
-  function plateMat() {
-    if (plateMats.length >= 8) return pickR(plateMats);
+  function plateMat(text) { // text: a plate of the player's own choosing (white, black letters), not shared with other cars
+    if (!text && plateMats.length >= 8) return pickR(plateMats);
     const [c, g] = VZ.cv(256, 56);
     g.fillStyle = '#f2f0e6'; g.fillRect(0, 0, 256, 56); g.strokeStyle = '#1a1a1a'; g.lineWidth = 4; g.strokeRect(3, 3, 250, 50);
     g.fillStyle = '#151515'; g.font = 'bold 40px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(`${pickR(['а', 'б', 'г', 'е', 'л'])} ${1000 + Math.floor(rnd() * 8999)} ${pickR(['АР', 'АД'])}`, 128, 30);
+    g.fillText(text || `${pickR(['а', 'б', 'г', 'е', 'л'])} ${1000 + Math.floor(rnd() * 8999)} ${pickR(['АР', 'АД'])}`, 128, 30);
     const m = VZ.mat({ map: new THREE.CanvasTexture(c), bump: 0, roughness: 0.5 });
-    plateMats.push(m); return m;
+    if (!text) plateMats.push(m); return m;
   }
 
   /* ---------------- cars ---------------- */
@@ -543,7 +543,7 @@
     const S = carGeo(ALIAS[type] || type), c = S.c, g = new THREE.Group();
     const add = (geo, m, par = g, cast = true) => { const me = new THREE.Mesh(geo, m); me.castShadow = cast; me.receiveShadow = true; par.add(me); return me; };
     for (const k in S.geo) add(S.geo[k], k === 'paint' ? paint(color) : k === 'head' && !lights ? M.headOff : k === 'tail' && !lights ? M.tailOff : M[k], g, k === 'paint' || (k === 'trim' && !!c.canvas) || (k === 'semi' && !!c.two)).userData.near = !(k === 'paint' || k === 'glass' || (k === 'trim' && !!c.canvas) || (k === 'semi' && !!c.two));
-    if (S.plate) add(S.plate, plateMat(), g, false).userData.near = true;
+    if (S.plate) add(S.plate, plateMat(o.plate), g, false).userData.near = !o.plate; // a chosen plate stays readable from afar
     if (S.sign) { const sg = add(new THREE.PlaneGeometry(1.5, 0.17), S.sign, g, false); sg.position.set(0, c.gh.y1 - 0.1, c.gh.zB + 0.075); sg.rotation.x = -0.28; }
     const wheels = [], steer = [];
     if (o.steer) for (const [n, sd] of [['L', 1], ['R', -1]]) {

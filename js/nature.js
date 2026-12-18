@@ -97,22 +97,41 @@
     { make: () => deciduous({ spread: 1.12, trunk: 0.25 }), leaf: [24, 60, 38] },
     { make: () => deciduous({ spread: 0.78, trunk: 0.3 }), leaf: [56, 42, 34] },
     { make: spruce },
+    { make: () => deciduous({ spread: 0.34, trunk: 0.2 }), leaf: [50, 58, 42] }, // 4: poplar
+    { make: () => deciduous({ spread: 1.3, trunk: 0.15 }), leaf: [30, 55, 36] }, // 5: fruit trees, low and wide
   ];
   const alphaMat = (map) => { const m = VZ.mat({ color: '#fff', roughness: 0.95, alphaTest: CUT, bump: 0 }); m.map = map; return m; };
   const depthMat = (map) => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: CUT });
-  const cross = (w) => { const c = Cards(), m = V(0, 0.35, 0); for (const s of [V(1, 0, 0), V(0, 0, 1)]) c.add(V(0, -0.02, 0), UP, s, 1.04, w, m); return c.build(); };
+  // far trees: two upright cards with the side view (left half of the picture) and one level card with the view from above (right half)
+  const cross = (w) => {
+    const c = Cards(), m = V(0, 0.35, 0); for (const s of [V(1, 0, 0), V(0, 0, 1)]) c.add(V(0, -0.02, 0), UP, s, 1.04, w, m);
+    const g = c.build(), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5);
+    const P = [...g.attributes.position.array], Nn = [...g.attributes.normal.array], U = [...uv.array], I = [...g.index.array], b = P.length / 3, h = 0.6, r = 0.52;
+    for (const [x, z, u, v] of [[-r, r, 0.5, 0], [r, r, 1, 0], [r, -r, 1, 1], [-r, -r, 0.5, 1]]) { P.push(x, h, z); Nn.push(0, 1, 0); U.push(u, v); }
+    I.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2);
+    const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); o.setIndex(I); return o;
+  };
 
   // photograph the 3D tree into a texture for use at a distance
   function bake(sp, season) {
-    const R = VZ.renderer, S = 512, rt = new THREE.WebGLRenderTarget(S, S, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, encoding: THREE.sRGBEncoding });
+    const R = VZ.renderer, S = 512, rt = new THREE.WebGLRenderTarget(S * 2, S, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, encoding: THREE.sRGBEncoding });
     const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-0.52, 0.52, 1.02, -0.02, 0.1, 10); cam.position.set(0, 0, 5);
     sc.add(new THREE.Mesh(sp.geo.bark, new THREE.MeshBasicMaterial({ vertexColors: true })), new THREE.Mesh(sp.geo.cards, new THREE.MeshBasicMaterial({ map: sp.tex[season], alphaTest: 0.3 })));
     const old = R.getRenderTarget(), cc = new THREE.Color(), ca = R.getClearAlpha(), ac = R.autoClear; R.getClearColor(cc);
-    R.setRenderTarget(rt); R.setClearColor(sp.leaf ? (season === 'winter' ? '#625e5b' : hsl(sp.leaf[0], 45, 34)) : '#33453a', 0); R.clear(); R.render(sc, cam);
+    R.autoClear = false; rt.viewport.set(0, 0, S * 2, S); R.setRenderTarget(rt); R.setClearColor(sp.leaf ? (season === 'winter' ? '#625e5b' : sp.lf && sp.lf[season] ? hsl(sp.lf[season][0], 45, Math.min(55, sp.lf[season][2])) : hsl(sp.leaf[0], 45, 34)) : '#33453a', 0); R.clear();
+    rt.viewport.set(0, 0, S, S); R.setRenderTarget(rt); R.render(sc, cam);
+    const top = new THREE.OrthographicCamera(-0.52, 0.52, 0.52, -0.52, 0.1, 10); top.position.set(0, 5, 0); top.up.set(0, 0, -1); top.lookAt(0, 0, 0);
+    rt.viewport.set(S, 0, S, S); R.setRenderTarget(rt); R.render(sc, top); rt.viewport.set(0, 0, S * 2, S);
     R.setRenderTarget(old); R.setClearColor(cc, ca); R.autoClear = ac;
     return rt.texture;
   }
 
+  const barkM = VZ.mat({ color: '#ffffff', vertexColors: true, roughness: 1 });
+  barkM.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBark;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBark;\nfloat bh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat bn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(bh(i), bh(i + vec3(1, 0, 0)), f.x), mix(bh(i + vec3(0, 1, 0)), bh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(bh(i + vec3(0, 0, 1)), bh(i + vec3(1, 0, 1)), f.x), mix(bh(i + vec3(0, 1, 1)), bh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{ float bk = bn(vBark * vec3(230.0, 26.0, 230.0)) * 0.62 + bn(vBark * vec3(640.0, 90.0, 640.0)) * 0.38; diffuseColor.rgb *= 0.5 + 1.0 * bk; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.33, 0.24), 0.35 * smoothstep(0.62, 0.8, bn(vBark * vec3(40.0, 14.0, 40.0)))); }');
+  };
   const trees = { list: [], chunks: [], near: [] };
   VZ.trees = trees;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p3 = V(0, 0, 0), s3 = V(0, 0, 0);
@@ -134,21 +153,31 @@
         L.forEach((t, j) => { im.setMatrixAt(j, matOf(t)); t.im = im; t.j = j; }); im.castShadow = im.receiveShadow = true; im.receiveShadow = false; im.customDepthMaterial = sp.farD; scene.add(im);
       }
       const mk = (g, m) => { const im = new THREE.InstancedMesh(g, m, POOL); im.count = 0; im.frustumCulled = false; im.castShadow = true; scene.add(im); return im; };
-      const bark = mk(sp.geo.bark, VZ.modelMat.trim), cards = mk(sp.geo.cards, sp.nearM); bark.receiveShadow = cards.receiveShadow = true; cards.customDepthMaterial = sp.nearD;
+      const bark = mk(sp.geo.bark, barkM), cards = mk(sp.geo.cards, sp.nearM); bark.receiveShadow = cards.receiveShadow = true; cards.customDepthMaterial = sp.nearD;
       trees.near[i] = { bark, cards, used: [] };
     });
     const G = (trees.grid = new Map()); for (const t of trees.list) { const id = Math.floor(t.x / 64) + '_' + Math.floor(t.z / 64); if (!G.has(id)) G.set(id, []); G.get(id).push(t); }
   };
-  trees.season = function (s) { for (const sp of SP) { sp.farM.map = sp.farD.map = sp.imp[s]; sp.nearM.map = sp.nearD.map = sp.tex[s]; } };
+  trees.season = function (s) {
+    SP.forEach((sp, i) => {
+      if (!sp.tex[s]) {
+        if (!sp.leaf) { sp.tex[s] = sp.tex.autumn; sp.imp[s] = sp.imp.autumn; }
+        else { const lf = s === 'spring' ? (i === 5 ? [338, 55, 86] : [86 + (sp.leaf[0] - 40) * 0.3, 60, 46]) : [106 + (sp.leaf[0] - 40) * 0.35, 48, 31]; (sp.lf = sp.lf || {})[s] = lf; sp.tex[s] = cardTex(256, (g, S) => twig(g, S, false, lf), hsl(lf[0], 50, Math.min(60, lf[2]))); sp.imp[s] = bake(sp, s); }
+      }
+      sp.farM.map = sp.farD.map = sp.imp[s]; sp.nearM.map = sp.nearD.map = sp.tex[s];
+    });
+  };
   // swap the trees around the camera for detailed ones
   let lx = 1e9, ly = 0, lz = 1e9;
+  // how many full trees are drawn near the camera: their leaf cards are the dearest thing on the screen
+  trees.detail = { near: NEAR, pool: POOL }; trees.setDetail = (near, pool) => { trees.detail = { near: Math.min(NEAR, near), pool: Math.min(POOL, pool) }; lx = 1e9; };
   trees.update = function (cam) {
     if (Math.hypot(cam.x - lx, cam.y - ly, cam.z - lz) < 5) return; lx = cam.x; ly = cam.y; lz = cam.z;
     const pick = SP.map(() => []), cx = Math.floor(cam.x / 64), cz = Math.floor(cam.z / 64);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of trees.grid.get(cx + i + '_' + (cz + j)) || []) { const d = Math.hypot(t.x - cam.x, t.y - cam.y, t.z - cam.z); if (d < NEAR) pick[t.k].push([d, t]); }
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of trees.grid.get(cx + i + '_' + (cz + j)) || []) { const d = Math.hypot(t.x - cam.x, t.y - cam.y, t.z - cam.z); if (d < trees.detail.near) pick[t.k].push([d, t]); }
     const dirty = new Set();
     pick.forEach((L, k) => {
-      const N = trees.near[k], now = new Set(L.sort((a, b) => a[0] - b[0]).slice(0, POOL).map((a) => a[1]));
+      const N = trees.near[k], now = new Set(L.sort((a, b) => a[0] - b[0]).slice(0, trees.detail.pool).map((a) => a[1]));
       for (const t of N.used) if (!now.has(t)) { t.im.setMatrixAt(t.j, matOf(t)); dirty.add(t.im); }
       for (const t of now) if (!t.on) { t.im.setMatrixAt(t.j, ZERO); dirty.add(t.im); }
       for (const t of N.used) t.on = false; N.used = [...now];
